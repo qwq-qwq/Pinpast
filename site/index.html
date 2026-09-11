@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhotoMap</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <h1 class="brand">PhotoMap</h1>
+    <div class="filters" role="toolbar" aria-label="Период и источники">
+      <div class="presets" id="presets"></div>
+      <label class="toggle"><input type="checkbox" id="mine-only" checked> Только мои снимки</label>
+    </div>
+    <p class="sample-note" id="sample-note" hidden>Демо-данные, не ваша библиотека</p>
+  </header>
+
+  <aside class="panel" id="panel">
+    <div class="range" aria-live="polite">
+      <h2 class="range-title" id="range-title">Загрузка данных</h2>
+      <p class="range-sub" id="range-sub"></p>
+    </div>
+    <dl class="stats" id="stats"></dl>
+    <div class="tabs" role="tablist" aria-label="Списки периода">
+      <button type="button" role="tab" id="tab-trips" data-tab="trips" aria-controls="panel-trips">Поездки</button>
+      <button type="button" role="tab" id="tab-countries" data-tab="countries" aria-controls="panel-countries">Страны</button>
+      <button type="button" role="tab" id="tab-cities" data-tab="cities" aria-controls="panel-cities">Города</button>
+      <button type="button" role="tab" id="tab-places" data-tab="places" aria-controls="panel-places">Места</button>
+    </div>
+    <section class="tab-panel" id="panel-trips" role="tabpanel" aria-labelledby="tab-trips">
+      <ol class="trips" id="trips"></ol>
+    </section>
+    <section class="tab-panel" id="panel-countries" role="tabpanel" aria-labelledby="tab-countries" hidden>
+      <div class="scratch" id="scratch"></div>
+      <ol class="rows" id="countries"></ol>
+    </section>
+    <section class="tab-panel" id="panel-cities" role="tabpanel" aria-labelledby="tab-cities" hidden>
+      <ol class="rows" id="cities"></ol>
+    </section>
+    <section class="tab-panel" id="panel-places" role="tabpanel" aria-labelledby="tab-places" hidden>
+      <ol class="places" id="places"></ol>
+    </section>
+  </aside>
+
+  <main class="map-wrap">
+    <div id="map" class="map" role="region" aria-label="Карта снимков"></div>
+    <div class="map-modes" id="map-modes" role="group" aria-label="Вид карты">
+      <button type="button" data-mode="points" aria-pressed="true">Точки</button>
+      <button type="button" data-mode="heat" aria-pressed="false">Тепловая</button>
+      <button type="button" data-mode="countries" aria-pressed="false">Страны</button>
+    </div>
+    <div class="map-legend" id="map-legend" hidden></div>
+    <div class="empty" id="empty" hidden>
+      <h2>Нет данных для карты</h2>
+      <p>Соберите их из копии базы Photos или включите демо-данные, затем обновите страницу.</p>
+      <pre><code>make extract   # из source/Photos.sqlite
+make sample    # демо-данные</code></pre>
+    </div>
+  </main>
+
+  <section class="timeline" aria-label="Шкала времени">
+    <div class="tl-head">
+      <ul class="legend" id="legend" aria-label="Расстояние от дома"></ul>
+      <p class="tl-hint">Протяните по шкале, чтобы выбрать период. Esc сбрасывает выбор.</p>
+      <button type="button" class="ghost" id="tl-view" aria-pressed="false">Таблицей</button>
+    </div>
+    <div class="tl-body">
+      <svg id="tl-svg" class="tl-svg" tabindex="0" role="img" aria-label="Дни со снимками по неделям, по расстоянию от дома"></svg>
+      <div class="tl-tip" id="tl-tip" hidden></div>
+      <div class="tl-table" id="tl-table" hidden></div>
+    </div>
+  </section>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

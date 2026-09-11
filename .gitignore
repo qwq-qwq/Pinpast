@@ -1,0 +1,5 @@
+# Копия базы Photos и история перемещений: не коммитить
+source/
+site/data/
+__pycache__/
+.DS_Store
