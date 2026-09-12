@@ -1,0 +1,184 @@
+import SwiftUI
+
+/// Панель выбранного периода: заголовок, счётчики и списки поездок, стран, городов и мест.
+struct SidebarView: View {
+    @Environment(LibraryStore.self) private var store
+    @Binding var tab: ListTab
+    let focus: MapFocus
+
+    private static let tripsShown = 40
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title)
+                    .font(.system(size: 26, weight: .semibold))
+                    .lineLimit(2)
+                Text(subtitle)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .top) {
+                    stat("Страны", store.summary?.countries.count ?? 0)
+                    stat("Города", store.summary?.cities.count ?? 0)
+                    stat("Поездки", store.periodTrips.count)
+                }
+                .padding(.top, 10)
+                Picker("Список", selection: $tab) {
+                    ForEach(ListTab.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .padding(.top, 12)
+                if let error = store.manualError {
+                    Text(error).font(.caption).foregroundStyle(.red)
+                }
+            }
+            .padding(16)
+            List {
+                switch tab {
+                case .trips: trips
+                case .countries: countries
+                case .cities: cities
+                case .places: places
+                }
+            }
+            .listStyle(.sidebar)
+        }
+    }
+
+    private var title: String {
+        if let trip = store.selectedTrip { return Labels.trip(trip) }
+        guard let ds = store.dataset else { return "Pinpast" }
+        if let range = store.range {
+            let year = Format.year(range.lowerBound)
+            if range == Format.yearStart(year)...(Format.yearStart(year + 1) - 1) { return String(year) }
+            return Format.range(range.lowerBound, range.upperBound)
+        }
+        let start = min(Format.year(ds.firstDay), store.visits.map(\.year).min() ?? .max), end = Format.year(ds.lastDay)
+        return start == end ? String(end) : "\(start)-\(end)"
+    }
+
+    private var subtitle: String {
+        guard let summary = store.summary else { return "" }
+        if let trip = store.selectedTrip, trip.isManual { return Labels.tripMeta(trip) }
+        if summary.points == 0 {
+            return store.periodVisits.isEmpty ? "В этом периоде нет снимков с координатами." : "Снимков с координатами нет, есть поездки без снимков."
+        }
+        let counts = "\(Format.days(summary.days)) со снимками, \(Format.photos(summary.points))"
+        if let trip = store.selectedTrip { return "\(Format.range(trip.startDay, trip.endDay)), \(counts)" }
+        return counts
+    }
+
+    private func stat(_ label: String, _ value: Int) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(Format.number(value)).font(.title2.weight(.semibold))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var trips: some View {
+        let trips = store.periodTrips
+        if trips.isEmpty {
+            Text("Поездок нет: все снимки периода в пределах \(Int(Geo.awayKm)) км от дома.").foregroundStyle(.secondary)
+        }
+        ForEach(trips.suffix(Self.tripsShown).reversed()) { trip in
+            Button {
+                store.select(range: trip.startDay...trip.endDay, trip: trip)
+                focus.show(trip.box.map { .box($0) })
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    RoundedRectangle(cornerRadius: 2).fill(Theme.band(trip.band)).frame(width: 10, height: 10)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(Labels.trip(trip)).fontWeight(.medium).lineLimit(1)
+                        Text(Labels.tripMeta(trip)).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .listRowBackground(store.selectedTrip?.id == trip.id ? Color.accentColor.opacity(0.15) : Color.clear)
+        }
+        if trips.count > Self.tripsShown {
+            Text("Показаны последние \(Self.tripsShown) из \(Format.number(trips.count)). Сузьте период на шкале.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private var countries: some View {
+        let countries = store.summary?.countries ?? []
+        let known = countries.filter { !$0.code.isEmpty }
+        let inEurope = known.filter { Countries.europe.contains($0.code) }.count
+        VStack(alignment: .leading, spacing: 6) {
+            Text("\(inEurope) из \(Countries.europe.count) стран Европы").font(.title3.weight(.semibold))
+            ProgressView(value: Double(inEurope), total: Double(Countries.europe.count)).tint(Theme.heat)
+            if known.count > inEurope {
+                Text("и ещё \(Format.countries(known.count - inEurope)) за пределами Европы").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 6)
+        if countries.isEmpty {
+            Text("Стран в этом периоде нет.").foregroundStyle(.secondary)
+        }
+        ForEach(countries) { country in
+            row(flag: Countries.flag(country.code), name: Countries.name(country.code, fallback: country.name),
+                value: country.days > 0 ? Format.days(country.days) : "",
+                meta: Labels.years(country.firstDay, country.lastDay) + Labels.citiesSuffix(country.cities) + (country.photos == 0 ? ", без снимков" : "")) {
+                focus.show(country.box.map { .box($0) })
+            }
+        }
+    }
+
+    @ViewBuilder private var cities: some View {
+        let cities = store.summary?.cities ?? []
+        if cities.isEmpty {
+            Text("Городов в этом периоде нет.").foregroundStyle(.secondary)
+        }
+        ForEach(cities) { city in
+            row(flag: Countries.flag(city.code), name: city.name, value: city.days > 0 ? Format.days(city.days) : "",
+                meta: [Countries.name(city.code, fallback: city.country), Labels.years(city.firstDay, city.lastDay), city.note,
+                       city.photos == 0 ? "без снимков" : ""].filter { !$0.isEmpty }.joined(separator: ", ")) {
+                focus.show(.point(latitude: city.latitude, longitude: city.longitude, km: 30))
+            }
+        }
+    }
+
+    @ViewBuilder private var places: some View {
+        let places = store.summary?.places ?? []
+        if places.isEmpty {
+            Text("Мест в этом периоде нет.").foregroundStyle(.secondary)
+        }
+        ForEach(places) { place in
+            Button {
+                focus.show(.point(latitude: place.latitude, longitude: place.longitude, km: 4))
+            } label: {
+                HStack {
+                    Text(place.name).lineLimit(1)
+                    Spacer()
+                    Text(Format.number(place.photos)).foregroundStyle(.secondary).monospacedDigit()
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func row(flag: String, name: String, value: String, meta: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(flag).frame(width: 22, alignment: .leading)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text(name).fontWeight(.medium).lineLimit(1)
+                        Spacer()
+                        Text(value).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                    Text(meta).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}

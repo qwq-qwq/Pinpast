@@ -1,5 +1,10 @@
-# Копия базы Photos и история перемещений: не коммитить
+# Копия базы Photos и личные данные
 source/
-site/data/
-__pycache__/
+
+# Сборка Xcode и IDE
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.idea/
 .DS_Store
