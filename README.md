@@ -62,3 +62,21 @@ macOS не пускает к медиатеке Photos процессы без �
 Полигоны стран: Natural Earth 1:50m (общественное достояние), `Pinpast/Resources/countries.geojson`.
 Иконка: дизайн «Росчерк» из Claude Design (дуга маршрута и точка последнего снимка). PNG в `Pinpast/Assets.xcassets/AppIcon.appiconset`
 пересобирает `swift scripts/GenerateIcons.swift` из корня репозитория; для 16 и 32 px своя, более толстая геометрия.
+
+## Релизы и обновления
+
+Тег `v1.2.3` запускает `.github/workflows/release.yml`: архив Release, экспорт с подписью Developer ID, DMG, нотаризация,
+лента Sparkle на `https://pinpast.perek.rest/appcast.xml` (DMG в `downloads/`, плюс `Pinpast-latest.dmg`) и GitHub Release.
+`CFBundleVersion` берётся из номера запуска workflow, поэтому Sparkle всегда видит рост версии.
+
+Автообновление: Sparkle 2.9.6 (SPM, точная версия), пункт «Проверить обновления…» в меню приложения. Адрес ленты и публичный
+ключ лежат в `Info.plist` в корне репозитория (не в папке исходников: синхронизированная группа скопировала бы его как ресурс).
+Приватный ключ хранится в связке ключей этого Mac под аккаунтом `Pinpast` и в секрете `SPARKLE_ED25519_PRIVATE_KEY`.
+
+Секреты репозитория: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_API_KEY_P8` (base64), `MACOS_DEVELOPER_ID_CERT_P12` (base64),
+`MACOS_DEVELOPER_ID_CERT_PASSWORD`, `MACOS_KEYCHAIN_PASSWORD`, `SPARKLE_ED25519_PRIVATE_KEY`, `GARAGE_S3_ACCESS_KEY`, `GARAGE_S3_SECRET_KEY`.
+Профиль обеспечения не нужен: у Pinpast нет iCloud и других возможностей, требующих профиля.
+
+Перед тегом стоит собрать Release локально: бывает, что Debug собирается, а Release падает на проверке типов.
+
+Лендинг `pinpast.perek.rest` лежит в `web/html` и выкладывается через `Jenkinsfile`, подробности в `web/README.md`.

@@ -1,0 +1,313 @@
+name: Release
+
+# Тег v1.2.3: подписанный Developer ID и нотарифицированный DMG, лента Sparkle на pinpast.perek.rest
+# и GitHub Release. Рецепт тот же, что у Tuku: archive + exportArchive, поэтому вложенные хелперы
+# Sparkle подписываются при экспорте и нотарификация их принимает.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    permissions:
+      contents: write
+
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        run: |
+          LATEST=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Selecting $LATEST"
+          sudo xcode-select -s "$LATEST"
+          xcodebuild -version
+
+      - name: Resolve version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="0.0.0-dev"
+          fi
+          # Sparkle сравнивает CFBundleVersion: номер запуска workflow всегда растёт
+          BUILD_NUMBER="${{ github.run_number }}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "Marketing version: $VERSION (build $BUILD_NUMBER)"
+
+      - name: Install App Store Connect API key
+        env:
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+        run: |
+          set -e
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          echo "$ASC_API_KEY_P8" | base64 --decode > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+          echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+
+      - name: Import Developer ID Application certificate
+        env:
+          CERT_B64: ${{ secrets.MACOS_DEVELOPER_ID_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_CERT_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.MACOS_KEYCHAIN_PASSWORD }}
+        run: |
+          set -e
+          KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+
+          CERT_PATH="$RUNNER_TEMP/devid-cert.p12"
+          echo "$CERT_B64" | base64 --decode > "$CERT_PATH"
+          security import "$CERT_PATH" \
+            -P "$CERT_PASSWORD" \
+            -A -t cert -f pkcs12 \
+            -k "$KEYCHAIN_PATH"
+          rm -f "$CERT_PATH"
+
+          security set-key-partition-list \
+            -S apple-tool:,apple:,codesign: \
+            -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH" $(security list-keychain -d user | xargs)
+
+          echo "=== Signing identities ==="
+          security find-identity -v -p codesigning "$KEYCHAIN_PATH"
+
+      - name: Archive Pinpast.app
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD: ${{ steps.version.outputs.build }}
+        run: |
+          set -e
+          xcodebuild archive \
+            -project Pinpast.xcodeproj \
+            -scheme Pinpast \
+            -configuration Release \
+            -destination 'generic/platform=macOS' \
+            -archivePath "build/Pinpast.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            OTHER_CODE_SIGN_FLAGS="--timestamp --options=runtime" \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD"
+
+      - name: Write ExportOptions.plist
+        run: |
+          # iCloud и других возможностей с профилем у Pinpast нет: профиль обеспечения не нужен
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>developer-id</string>
+            <key>teamID</key>
+            <string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>signingCertificate</key>
+            <string>Developer ID Application</string>
+            <key>destination</key>
+            <string>export</string>
+          </dict>
+          </plist>
+          EOF
+
+      - name: Export Pinpast.app
+        run: |
+          set -e
+          xcodebuild -exportArchive \
+            -archivePath "build/Pinpast.xcarchive" \
+            -exportPath "build/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
+
+          ls -la build/export/
+          if [ ! -d "build/export/Pinpast.app" ]; then
+            echo "Pinpast.app not found in export"; exit 1
+          fi
+          codesign --verify --deep --strict --verbose=2 build/export/Pinpast.app
+
+      - name: Build DMG
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -e
+          mkdir -p build/dmg
+          cp -R build/export/Pinpast.app build/dmg/
+          ln -s /Applications build/dmg/Applications
+
+          hdiutil create \
+            -volname "Pinpast $VERSION" \
+            -srcfolder build/dmg \
+            -ov -format UDZO \
+            "build/Pinpast-$VERSION.dmg"
+
+          codesign --sign "Developer ID Application" \
+            --timestamp \
+            "build/Pinpast-$VERSION.dmg"
+
+          codesign --verify --verbose "build/Pinpast-$VERSION.dmg"
+
+      - name: Notarize DMG
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -e
+          DMG="build/Pinpast-$VERSION.dmg"
+
+          SUBMIT_OUT=$(xcrun notarytool submit "$DMG" \
+            --key "$ASC_KEY_PATH" \
+            --key-id "$ASC_KEY_ID" \
+            --issuer "$ASC_ISSUER_ID" \
+            --wait \
+            --output-format json)
+          echo "$SUBMIT_OUT"
+
+          SUB_ID=$(echo "$SUBMIT_OUT" | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])')
+          STATUS=$(echo "$SUBMIT_OUT" | python3 -c 'import sys,json;print(json.load(sys.stdin)["status"])')
+
+          echo "::group::Notarization log ($SUB_ID, status=$STATUS)"
+          xcrun notarytool log "$SUB_ID" \
+            --key "$ASC_KEY_PATH" \
+            --key-id "$ASC_KEY_ID" \
+            --issuer "$ASC_ISSUER_ID" || true
+          echo "::endgroup::"
+
+          if [ "$STATUS" != "Accepted" ]; then
+            echo "Notarization failed: $STATUS"
+            exit 1
+          fi
+
+          xcrun stapler staple "$DMG"
+          xcrun stapler validate "$DMG"
+
+      - name: Publish Sparkle feed to pinpast.perek.rest
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD: ${{ steps.version.outputs.build }}
+          SPARKLE_ED25519_PRIVATE_KEY: ${{ secrets.SPARKLE_ED25519_PRIVATE_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.GARAGE_S3_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.GARAGE_S3_SECRET_KEY }}
+          AWS_DEFAULT_REGION: garage
+          # Garage 1.0.1 не понимает потоковые контрольные суммы новых awscli (как в деплое Jenkins)
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          S3_ENDPOINT: https://s3.perek.rest
+        run: |
+          set -e
+          DMG="build/Pinpast-$VERSION.dmg"
+
+          # Утилиты Sparkle (sign_update); версия та же, что у пакета в проекте
+          curl -sSL -o "$RUNNER_TEMP/sparkle.tar.xz" \
+            "https://github.com/sparkle-project/Sparkle/releases/download/2.9.6/Sparkle-2.9.6.tar.xz"
+          mkdir -p "$RUNNER_TEMP/sparkle"
+          tar -xJf "$RUNNER_TEMP/sparkle.tar.xz" -C "$RUNNER_TEMP/sparkle"
+
+          # Подпись нотарифицированного и сшитого DMG: подпись покрывает финальные байты
+          KEY_FILE="$RUNNER_TEMP/sparkle_ed25519"
+          printf '%s' "$SPARKLE_ED25519_PRIVATE_KEY" > "$KEY_FILE"
+          SIG_LINE=$("$RUNNER_TEMP/sparkle/bin/sign_update" --ed-key-file "$KEY_FILE" "$DMG")
+          rm -f "$KEY_FILE"
+          echo "sign_update: $SIG_LINE"
+          ED_SIG=$(echo "$SIG_LINE" | sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p')
+          LENGTH=$(echo "$SIG_LINE" | sed -n 's/.*length="\([^"]*\)".*/\1/p')
+          test -n "$ED_SIG" && test -n "$LENGTH"
+
+          # Текущая лента или заготовка при самом первом релизе
+          if ! curl -sSf -o appcast.xml "https://pinpast.perek.rest/appcast.xml"; then
+            cat > appcast.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+            <channel>
+              <title>Pinpast</title>
+              <link>https://pinpast.perek.rest/appcast.xml</link>
+              <description>Pinpast updates</description>
+              <language>ru</language>
+            </channel>
+          </rss>
+          XML
+          fi
+
+          python3 - "$VERSION" "$BUILD" "$ED_SIG" "$LENGTH" <<'PY'
+          import re
+          import sys
+          from datetime import datetime, timezone
+          version, build, sig, length = sys.argv[1:5]
+          with open("appcast.xml") as f:
+              s = f.read()
+          # Повторный запуск того же тега пересобирает DMG байт в байт иначе и перезаливает его:
+          # старый элемент остался бы с подписью файла, которого уже нет, поэтому он заменяется
+          item_re = re.compile(r"[ \t]*<item>.*?</item>\n", re.S)
+          def drop_same_version(m):
+              if f"<sparkle:shortVersionString>{version}<" in m.group(0):
+                  print(f"replacing existing {version} item")
+                  return ""
+              return m.group(0)
+          s = item_re.sub(drop_same_version, s)
+          pub = datetime.now(timezone.utc).strftime("%a, %d %b %Y %H:%M:%S +0000")
+          item = f"""    <item>
+                <title>Version {version}</title>
+                <pubDate>{pub}</pubDate>
+                <sparkle:version>{build}</sparkle:version>
+                <sparkle:shortVersionString>{version}</sparkle:shortVersionString>
+                <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+                <enclosure url="https://pinpast.perek.rest/downloads/Pinpast-{version}.dmg" length="{length}" type="application/octet-stream" sparkle:edSignature="{sig}"/>
+              </item>
+          """
+          item = "\n".join(line[10:] if line.startswith(" " * 10) else line for line in item.splitlines()) + "\n"
+          s = s.replace("  </channel>", item + "  </channel>", 1)
+          with open("appcast.xml", "w") as f:
+              f.write(s)
+          print(f"appended {version} (build {build}) to appcast")
+          PY
+
+          cat appcast.xml
+          aws --endpoint-url "$S3_ENDPOINT" s3 cp "$DMG" "s3://pinpast/downloads/Pinpast-$VERSION.dmg"
+          aws --endpoint-url "$S3_ENDPOINT" s3 cp "$DMG" "s3://pinpast/downloads/Pinpast-latest.dmg"
+          aws --endpoint-url "$S3_ENDPOINT" s3 cp appcast.xml "s3://pinpast/appcast.xml" --content-type "application/xml"
+
+      - name: Cleanup keychain
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/build.keychain" || true
+          rm -f "$ASC_KEY_PATH" || true
+
+      - name: Upload DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pinpast-${{ steps.version.outputs.version }}.dmg
+          path: build/Pinpast-${{ steps.version.outputs.version }}.dmg
+
+      - name: Attach to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/Pinpast-${{ steps.version.outputs.version }}.dmg
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          body: |
+            ## Pinpast ${{ steps.version.outputs.version }} для macOS
+
+            Скачайте `Pinpast-${{ steps.version.outputs.version }}.dmg`, откройте и перетащите Pinpast в Applications.
+
+            Приложение подписано Developer ID и нотарифицировано Apple, Gatekeeper не будет ругаться. Дальше оно обновляется само.
+
+            ### Что нужно для работы
+            - macOS 15 или новее
+            - Полный доступ к диску для «Обновить данные» (Системные настройки, Конфиденциальность и безопасность, Полный доступ к диску)
+            - Доступ к Фото и управление Фото macOS спросит сама при первом превью и первом «Открыть в Фото»

@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		BA5E00000000000000000072 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = BA5E00000000000000000071 /* Sparkle */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		BA5E00000000000000000010 /* Pinpast.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Pinpast.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -23,6 +27,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				BA5E00000000000000000072 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -65,6 +70,7 @@
 			);
 			name = Pinpast;
 			packageProductDependencies = (
+				BA5E00000000000000000071 /* Sparkle */,
 			);
 			productName = Pinpast;
 			productReference = BA5E00000000000000000010 /* Pinpast.app */;
@@ -94,6 +100,9 @@
 			);
 			mainGroup = BA5E00000000000000000001;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				BA5E00000000000000000070 /* XCRemoteSwiftPackageReference "Sparkle" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = BA5E00000000000000000011 /* Products */;
 			projectDirPath = "";
@@ -189,6 +198,7 @@
 				CODE_SIGN_ENTITLEMENTS = Pinpast.entitlements;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Pinpast;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Pinpast просит Фото показать снимок, по которому вы щёлкнули на карте.";
@@ -218,6 +228,7 @@
 				CODE_SIGN_ENTITLEMENTS = Pinpast.entitlements;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Pinpast;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Pinpast просит Фото показать снимок, по которому вы щёлкнули на карте.";
@@ -257,6 +268,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		BA5E00000000000000000070 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = exactVersion;
+				version = 2.9.6;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		BA5E00000000000000000071 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BA5E00000000000000000070 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = BA5E00000000000000000050 /* Project object */;
 }
