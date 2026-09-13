@@ -60,3 +60,5 @@ macOS не пускает к медиатеке Photos процессы без �
 
 Открыть `Pinpast.xcodeproj` в Xcode 26, macOS 15+. Без сторонних зависимостей: SwiftUI, MapKit, Swift Charts, SQLite3.
 Полигоны стран: Natural Earth 1:50m (общественное достояние), `Pinpast/Resources/countries.geojson`.
+Иконка: дизайн «Росчерк» из Claude Design (дуга маршрута и точка последнего снимка). PNG в `Pinpast/Assets.xcassets/AppIcon.appiconset`
+пересобирает `swift scripts/GenerateIcons.swift` из корня репозитория; для 16 и 32 px своя, более толстая геометрия.
