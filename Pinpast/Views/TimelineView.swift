@@ -46,10 +46,10 @@ struct TimelineView: View {
     }
 
     private var hoverText: String {
-        guard let bin = hoverBin else { return "Протяните по шкале, чтобы выбрать период" }
+        guard let bin = hoverBin else { return "Drag across the timeline to select a period" }
         let total = bin.days.reduce(0, +)
         let parts = Geo.bands.indices.filter { bin.days[$0] > 0 }.map { "\(Geo.bands[$0].label) \(bin.days[$0])" }
-        return "\(Format.range(bin.startDay, bin.endDay)): \(Format.days(total)) со снимками"
+        return "\(Format.range(bin.startDay, bin.endDay)): \(Format.days(total)) with photos"
             + (parts.isEmpty ? "" : " (\(parts.joined(separator: ", ")))") + ", \(Format.photos(bin.photos))"
     }
 
@@ -66,16 +66,16 @@ struct TimelineView: View {
         let domain = Double(bins[0].startDay)...Double(bins[bins.count - 1].endDay + 1)
         return Chart {
             if let selection {
-                RectangleMark(xStart: .value("С", Double(selection.lowerBound)), xEnd: .value("По", Double(selection.upperBound + 1)),
-                              yStart: .value("Низ", 0.0), yEnd: .value("Верх", yMax))
+                RectangleMark(xStart: .value("Start", Double(selection.lowerBound)), xEnd: .value("End", Double(selection.upperBound + 1)),
+                              yStart: .value("Bottom", 0.0), yEnd: .value("Top", yMax))
                     .foregroundStyle(Color.primary.opacity(0.06))
             }
             ForEach(bins) { bin in
                 let inSelection = selection.map { bin.endDay >= $0.lowerBound && bin.startDay <= $0.upperBound } ?? true
                 let inset = Double(bin.endDay - bin.startDay + 1) * 0.15
                 ForEach(stack(bin, gap: gap), id: \.band) { segment in
-                    RectangleMark(xStart: .value("Начало", Double(bin.startDay) + inset), xEnd: .value("Конец", Double(bin.endDay + 1) - inset),
-                                  yStart: .value("От", segment.from), yEnd: .value("До", segment.to))
+                    RectangleMark(xStart: .value("Start", Double(bin.startDay) + inset), xEnd: .value("End", Double(bin.endDay + 1) - inset),
+                                  yStart: .value("From", segment.from), yEnd: .value("To", segment.to))
                         .foregroundStyle(Theme.band(segment.band))
                         .opacity(inSelection ? 1 : 0.3)
                 }

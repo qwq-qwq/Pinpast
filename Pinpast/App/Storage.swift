@@ -7,10 +7,10 @@ enum StorageError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case let .libraryNotFound(path): "Медиатека Photos не найдена: \(path)"
-        case .noPermission: "Нет доступа к медиатеке Photos. Приложению нужен полный доступ к диску."
+        case let .libraryNotFound(path): "Photos library not found: \(path)"
+        case .noPermission: "No access to the Photos library. Pinpast needs Full Disk Access."
         case let .notEnoughSpace(needed):
-            "Для копии базы Photos не хватает места: нужно около \(ByteCountFormatter.string(fromByteCount: needed, countStyle: .file))."
+            "Not enough disk space to copy the Photos database: about \(ByteCountFormatter.string(fromByteCount: needed, countStyle: .file)) is needed."
         }
     }
 }
@@ -108,7 +108,7 @@ struct Storage {
 
     private static let manualTemplate = """
     {
-      "_": "Поездки без снимков и места, где вас точно не было. Страна: ISO-код (HR, BY). Точность до года; даты можно уточнить полями from и to (ГГГГ-ММ-ДД). days у поездки: сколько дней всего; у мест можно указать days и note.",
+      "_": "Trips without photos, and places where you have definitely never been. Country: ISO code (HR, BY). Dates are precise to the year; narrow them down with the from and to fields (YYYY-MM-DD). days on a trip: total number of days; places can also have days and note.",
       "visits": [],
       "notThere": []
     }

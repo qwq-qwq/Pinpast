@@ -7,7 +7,7 @@ final class PlaybackOverlayView: NSView {
     private static let cell: CGFloat = 2
 
     weak var map: MKMapView?
-    var reserved = CGSize.zero
+    var reserved = CGRect.zero // под панелью снимка, в координатах слоя
     private var index: PointIndex?
     private var bands: [Int] = []
     private var sequence: [Int] = []
@@ -142,7 +142,6 @@ final class PlaybackOverlayView: NSView {
         let point = index.points[sequence[shown - 1]]
         let rect = map.visibleMapRect
         let inner = rect.insetBy(dx: rect.width * 0.12, dy: rect.height * 0.12)
-        let covered = CGRect(x: bounds.width - reserved.width, y: 0, width: reserved.width, height: reserved.height) // под панелью снимка
-        return inner.contains(point) && !covered.contains(viewPoint(point, rect: rect)) ? nil : point.coordinate
+        return inner.contains(point) && !reserved.contains(viewPoint(point, rect: rect)) ? nil : point.coordinate // под панелью снимка его не видно
     }
 }

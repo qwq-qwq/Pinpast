@@ -92,10 +92,10 @@
 				};
 			};
 			buildConfigurationList = BA5E00000000000000000051 /* Build configuration list for PBXProject "Pinpast" */;
-			developmentRegion = ru;
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				ru,
+				en,
 				Base,
 			);
 			mainGroup = BA5E00000000000000000001;
@@ -201,8 +201,8 @@
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Pinpast;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
-				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Pinpast просит Фото показать снимок, по которому вы щёлкнули на карте.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Pinpast показывает превью снимка, по которому вы щёлкнули на карте. Медиатека только читается.";
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Pinpast asks Photos to show the photo you clicked on the map.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Pinpast shows a preview of the photo you clicked on the map. Your library is only read, never changed.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -231,8 +231,8 @@
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Pinpast;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
-				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Pinpast просит Фото показать снимок, по которому вы щёлкнули на карте.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Pinpast показывает превью снимка, по которому вы щёлкнули на карте. Медиатека только читается.";
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Pinpast asks Photos to show the photo you clicked on the map.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Pinpast shows a preview of the photo you clicked on the map. Your library is only read, never changed.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",

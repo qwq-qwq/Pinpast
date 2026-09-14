@@ -9,8 +9,8 @@ struct MapView: NSViewRepresentable {
     let base: BaseMap
     let focus: MapFocus
     let playback: Playback
-    /// Угол справа сверху под панелью снимка: хронология ведёт карту так, чтобы текущий снимок под ней не прятался
-    let reserved: CGSize
+    /// Часть карты под панелью снимка: хронология ведёт карту так, чтобы текущий снимок под ней не прятался
+    let reserved: CGRect
     let revision: Int
     let dark: Bool
 
@@ -52,7 +52,7 @@ final class MapContainerView: NSView {
         playback.isHidden = true
     }
 
-    required init?(coder: NSCoder) { fatalError("init(coder:) не используется") }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 }
 
 /// Карта, которая сообщает о первом ненулевом размере
@@ -200,7 +200,7 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, NSPopoverDelegate {
                 map.addAnnotations(visit.places.map { place in
                     MarkAnnotation(kind: .manual, coordinate: CLLocationCoordinate2D(latitude: place.lat, longitude: place.lon),
                                    title: place.name,
-                                   subtitle: ["\(country), \(visit.year)", place.days.map(Format.aboutDays) ?? "", place.note ?? "", "без снимков"]
+                                   subtitle: ["\(country), \(visit.year)", place.days.map(Format.aboutDays) ?? "", place.note ?? "", "no photos"]
                                        .filter { !$0.isEmpty }.joined(separator: ", "))
                 })
             }
@@ -243,11 +243,10 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, NSPopoverDelegate {
             let point = MKMapPoint(coordinate)
             guard let shape = Countries.shapes.values.first(where: { visited.contains($0.code) && contains($0.polygon, point) }),
                   let stat = store.summary?.countries.first(where: { $0.code == shape.code }) else { return }
-            let dates = stat.firstDay == stat.lastDay ? Format.dayText(stat.firstDay) : "\(Format.dayText(stat.firstDay)) - \(Format.dayText(stat.lastDay))"
             let body = stat.photos > 0
-                ? "\(Format.days(stat.days)) со снимками\(Labels.citiesSuffix(stat.cities)), \(dates)"
-                : "без снимков\(stat.days > 0 ? ", \(Format.aboutDays(stat.days))" : "")\(Labels.citiesSuffix(stat.cities)), \(Labels.years(stat.firstDay, stat.lastDay))"
-            present(MarkAnnotation(kind: .info, coordinate: coordinate, title: "\(Countries.flag(shape.code)) \(shape.nameRU)", subtitle: body), in: map)
+                ? "\(Format.days(stat.days)) with photos\(Labels.citiesSuffix(stat.cities)), \(Format.range(stat.firstDay, stat.lastDay))"
+                : "No photos\(stat.days > 0 ? ", \(Format.aboutDays(stat.days))" : "")\(Labels.citiesSuffix(stat.cities)), \(Labels.years(stat.firstDay, stat.lastDay))"
+            present(MarkAnnotation(kind: .info, coordinate: coordinate, title: "\(Countries.flag(shape.code)) \(shape.name)", subtitle: body), in: map)
             return
         }
 
@@ -278,8 +277,8 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, NSPopoverDelegate {
         let s = ds.snapshot
         let place = s.places[Int(s.place[i])]
         let placeName = place.name.isEmpty ? [place.city, place.country].filter { !$0.isEmpty }.joined(separator: ", ") : place.name
-        let details = [placeName.isEmpty ? "Место не определено" : placeName, s.source[i].title + (s.isVideo[i] ? ", видео" : ""),
-                       s.author[i] == .otherParticipant ? "добавил другой участник медиатеки" : "", "\(Format.km(ds.distance[i])) от дома"]
+        let details = [placeName.isEmpty ? "Unknown place" : placeName, s.source[i].title + (s.isVideo[i] ? ", video" : ""),
+                       s.author[i] == .otherParticipant ? "added by another library participant" : "", "\(Format.km(ds.distance[i])) from home"]
         let local = s.time[i] + Int64(s.offsetMinutes[i]) * 60
         return PhotoCalloutItem(uuid: s.uuid.flatMap { i < $0.count ? $0[i] : nil },
                                 title: "\(Format.dayText(ds.day[i])), \(Format.clock(localSeconds: local))",
@@ -551,8 +550,6 @@ final class HeatRenderer: MKOverlayRenderer {
     // Плотность в днях, при которой цвет становится полным. Шкала логарифмическая: при линейной
     // один день в новом месте закрашивается так же густо, как дом с тысячами дней
     private static let saturationDays = 300.0
-    // Прозрачность оранжевого на ступенях плотности (проверено валидатором палитры в веб-версии)
-    private static let alphaStops: [(Double, Double)] = [(0, 0), (0.05, 0.2), (0.3, 0.44), (0.6, 0.68), (1, 0.92)]
 
     override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
         guard let overlay = overlay as? PointsOverlay, !overlay.weights.isEmpty else { return }
@@ -561,7 +558,7 @@ final class HeatRenderer: MKOverlayRenderer {
         let grid = Self.grid
         let tilePixels = mapRect.size.width * scale
         let cell = tilePixels / Double(grid)
-        let radius = interpolate(zoom, [(2, 8), (9, 20), (14, 32)])
+        let radius = interpolate(zoom, [(2, 10), (9, 24), (14, 34)]) // место на пару дней должно читаться и в масштабе страны
         // Вблизи снимки дня расходятся по разным улицам и дробят его вес, усиление это возмещает
         let intensity = interpolate(zoom, [(2, 1), (9, 2), (14, 4)])
         let fade = interpolate(zoom, [(11, 1), (13, 0.3)])
@@ -584,17 +581,18 @@ final class HeatRenderer: MKOverlayRenderer {
             }
         }
 
-        guard let rgb = overlay.palette.heat.usingColorSpace(.sRGB) else { return }
+        let table = Self.colorTable(overlay.palette.heat)
         var pixels = [UInt8](repeating: 0, count: grid * grid * 4)
         for y in 0..<grid {
             for x in 0..<grid {
                 let value = min(1, log1p(density[y * grid + x] * intensity) / log1p(Self.saturationDays))
                 guard value > 0 else { continue }
-                let alpha = interpolate(value, Self.alphaStops) * fade
+                let color = table[Int(value * 255)]
+                let alpha = color.a * fade
                 let o = ((grid - 1 - y) * grid + x) * 4 // строки снизу вверх: CGImage рисуется с началом внизу
-                pixels[o] = UInt8(rgb.redComponent * alpha * 255)
-                pixels[o + 1] = UInt8(rgb.greenComponent * alpha * 255)
-                pixels[o + 2] = UInt8(rgb.blueComponent * alpha * 255)
+                pixels[o] = UInt8(color.r * alpha * 255)
+                pixels[o + 1] = UInt8(color.g * alpha * 255)
+                pixels[o + 2] = UInt8(color.b * alpha * 255)
                 pixels[o + 3] = UInt8(alpha * 255)
             }
         }
@@ -603,5 +601,21 @@ final class HeatRenderer: MKOverlayRenderer {
               let image = bitmap.makeImage() else { return }
         context.interpolationQuality = .high
         context.draw(image, in: rect(for: mapRect))
+    }
+
+    /// Шкала на 256 ступеней: между опорными точками цвет и прозрачность меняются линейно
+    private static func colorTable(_ stops: [(Double, NSColor)]) -> [(r: Double, g: Double, b: Double, a: Double)] {
+        let points = stops.map { value, color in
+            let c = color.usingColorSpace(.sRGB) ?? color
+            return (value, Double(c.redComponent), Double(c.greenComponent), Double(c.blueComponent), Double(c.alphaComponent))
+        }
+        return (0..<256).map { step in
+            let t = Double(step) / 255
+            let upper = points.firstIndex { $0.0 >= t } ?? points.count - 1
+            guard upper > 0 else { return (points[0].1, points[0].2, points[0].3, points[0].4) }
+            let a = points[upper - 1], b = points[upper]
+            let k = b.0 > a.0 ? min(1, (t - a.0) / (b.0 - a.0)) : 1
+            return (a.1 + (b.1 - a.1) * k, a.2 + (b.2 - a.2) * k, a.3 + (b.3 - a.3) * k, a.4 + (b.4 - a.4) * k)
+        }
     }
 }

@@ -22,10 +22,10 @@ struct Home {
 
 enum Geo {
     static let bands = [
-        DistanceBand(label: "дома", range: "до 30 км", maxKm: 30),
-        DistanceBand(label: "регион", range: "30-300 км", maxKm: 300),
-        DistanceBand(label: "рядом", range: "300-1500 км", maxKm: 1500),
-        DistanceBand(label: "далеко", range: "от 1500 км", maxKm: .infinity),
+        DistanceBand(label: "home", range: "under 30 km", maxKm: 30),
+        DistanceBand(label: "region", range: "30-300 km", maxKm: 300),
+        DistanceBand(label: "nearby", range: "300-1,500 km", maxKm: 1500),
+        DistanceBand(label: "far", range: "over 1,500 km", maxKm: .infinity),
     ]
     static let awayKm = bands[0].maxKm
 

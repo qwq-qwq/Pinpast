@@ -6,12 +6,12 @@ enum SourceGroup: UInt8, Codable, CaseIterable {
 
     var title: String {
         switch self {
-        case .camera: "Своя камера"
-        case .messenger: "Мессенджер"
+        case .camera: "Camera"
+        case .messenger: "Messenger"
         case .airdrop: "AirDrop"
-        case .shared: "Общий альбом"
-        case .screenshot: "Скриншот"
-        case .other: "Прочее"
+        case .shared: "Shared album"
+        case .screenshot: "Screenshot"
+        case .other: "Other"
         }
     }
 }

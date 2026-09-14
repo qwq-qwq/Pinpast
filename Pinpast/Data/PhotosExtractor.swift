@@ -126,8 +126,8 @@ enum PhotosExtractor {
     /// Почему координаты мусорные, или nil, если выглядят правдоподобно.
     static func junkReason(lat: Double, lon: Double) -> String? {
         if !lat.isFinite || !lon.isFinite { return "NaN/Inf" }
-        if abs(lat) > 90 || abs(lon) > 180 { return "вне диапазона" }
-        if lat == 0, lon == 0 { return "ровно (0, 0)" }
+        if abs(lat) > 90 || abs(lon) > 180 { return "out of range" }
+        if lat == 0, lon == 0 { return "exactly (0, 0)" }
         if abs(lat) < 0.001, abs(lon) < 0.001 { return "Null Island" }
         if lat == lon { return "lat == lon" }
         return nil

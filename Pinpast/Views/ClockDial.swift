@@ -38,7 +38,7 @@ struct ClockDial: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel(shown.map { "Время снимка \(Format.clock(localSeconds: $0))" } ?? "Время снимка")
+        .accessibilityLabel(shown.map { "Photo taken at \(Format.clock(localSeconds: $0))" } ?? "Photo time")
     }
 
     /// nil до запуска показа: циферблат нейтральный, в цвет системы

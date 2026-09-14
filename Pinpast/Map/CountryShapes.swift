@@ -2,7 +2,7 @@ import MapKit
 
 struct CountryShape {
     let code: String
-    let nameRU: String
+    let name: String
     let continent: String
     let colorIndex: Int // MAPCOLOR7 из Natural Earth: 1...7, у соседей всегда разный
     let polygon: MKMultiPolygon
@@ -21,7 +21,7 @@ enum Countries {
     static let shapes: [String: CountryShape] = load()
 
     static func name(_ code: String, fallback: String) -> String {
-        shapes[code]?.nameRU ?? (fallback.isEmpty ? code : fallback)
+        shapes[code]?.name ?? (fallback.isEmpty ? code : fallback)
     }
 
     static func flag(_ code: String) -> String {
@@ -45,7 +45,7 @@ enum Countries {
         }
         return polygons.reduce(into: [:]) { result, entry in
             let properties = meta[entry.key] ?? [:]
-            result[entry.key] = CountryShape(code: entry.key, nameRU: properties["name_ru"] as? String ?? entry.key,
+            result[entry.key] = CountryShape(code: entry.key, name: properties["name"] as? String ?? entry.key,
                                              continent: properties["continent"] as? String ?? "",
                                              colorIndex: properties["color"] as? Int ?? 1, polygon: MKMultiPolygon(entry.value))
         }

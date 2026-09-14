@@ -96,19 +96,19 @@ struct PhotoCalloutView: View {
                 if model.items.count > 1 {
                     Button { model.step(-1) } label: { Image(systemName: "chevron.left") }
                         .disabled(model.position == 0)
-                    Text("\(model.position + 1) из \(model.items.count)\(model.isTruncated ? " ближайших" : "")")
+                    Text("\(model.position + 1) of \(model.items.count)\(model.isTruncated ? " nearest" : "")")
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                     Button { model.step(1) } label: { Image(systemName: "chevron.right") }
                         .disabled(model.position == model.items.count - 1)
                 }
                 Spacer()
-                Button("Открыть в Фото") { model.openInPhotos() }
+                Button("Open in Photos") { model.openInPhotos() }
                     .disabled(model.current.uuid?.isEmpty ?? true)
             }
             .controlSize(.small)
             if model.openFailed {
-                Text("Фото не открылись. Разрешите Pinpast управлять Фото: Системные настройки, Конфиденциальность и безопасность, Автоматизация.")
+                Text("Photos did not open. Allow Pinpast to control Photos in System Settings > Privacy & Security > Automation.")
                     .font(.caption)
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
@@ -129,13 +129,13 @@ struct PhotoCalloutView: View {
                 case .loading:
                     ProgressView().controlSize(.small)
                 case .missing:
-                    message("Снимка больше нет в медиатеке")
+                    message("This photo is no longer in the library")
                 case .noIdentifier:
-                    message("Обновите данные из Photos, чтобы видеть снимки")
+                    message("Refresh data from Photos to see previews")
                 case .noAccess:
                     VStack(spacing: 8) {
-                        message("Нет доступа к медиатеке Фото")
-                        Button("Открыть настройки") { NSWorkspace.shared.open(PhotosBridge.privacySettingsURL) }
+                        message("No access to the Photos library")
+                        Button("Open Settings") { NSWorkspace.shared.open(PhotosBridge.privacySettingsURL) }
                             .controlSize(.small)
                     }
                 }
@@ -152,7 +152,7 @@ struct PhotoCalloutView: View {
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .contentShape(Rectangle())
             .onTapGesture(count: 2) { model.openInPhotos() }
-            .help("Двойной щелчок открывает снимок в Фото")
+            .help("Double-click to open the photo in Photos")
     }
 
     private func message(_ text: String) -> some View {

@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pinpast: приватность</title>
-<meta name="description" content="Как Pinpast обращается с вашими данными: всё считается и хранится на вашем Mac. Нет сервера, аккаунта и аналитики.">
+<title>Pinpast: privacy</title>
+<meta name="description" content="How Pinpast handles your data: everything is computed and stored on your Mac. No server, no account, no analytics.">
 <meta name="theme-color" content="#0F0F0E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,10 +26,10 @@
       <span class="wordmark">Pinpast</span>
     </a>
     <nav class="masthead-nav">
-      <a href="/#chronology">Хронология</a>
-      <a href="/#features">Возможности</a>
-      <a href="/#privacy">Приватность</a>
-      <a href="downloads/Pinpast-latest.dmg">Скачать</a>
+      <a href="/#chronology">Chronology</a>
+      <a href="/#features">Features</a>
+      <a href="/#privacy">Privacy</a>
+      <a href="downloads/Pinpast-latest.dmg">Download</a>
     </nav>
   </div>
 </header>
@@ -38,46 +38,46 @@
   <section class="band">
     <div class="band-inner">
       <article class="prose">
-        <p class="eyebrow"><span class="dot accent" aria-hidden="true"></span>Приватность</p>
-        <h1>Ваш трек остаётся вашим.</h1>
-        <p class="updated">Обновлено 13 сентября 2026 года. Относится к Pinpast для macOS и к этому сайту.</p>
+        <p class="eyebrow"><span class="dot accent" aria-hidden="true"></span>Privacy</p>
+        <h1>Your track stays yours.</h1>
+        <p class="updated">Last updated: 14 September 2026. Applies to Pinpast for macOS and to this website.</p>
 
-        <p>Карта перемещений по фотографиям показывает, где вы живёте, где бываете и когда вас нет дома. Поэтому Pinpast устроен так, чтобы её не видел никто, кроме вас: ни автор приложения, ни сервис-провайдер, ни аналитика. У Pinpast нет сервера и аккаунта. Ниже описано, что именно приложение читает, где хранит и куда обращается по сети.</p>
+        <p>A map of where your photos were taken shows where you live, where you go, and when you are away from home. Pinpast is built so that nobody but you can see it: not the author of the app, not a service provider, not an analytics vendor. There is no Pinpast server and no Pinpast account. This page describes exactly what the app reads, where it keeps it, and what it connects to over the network.</p>
 
-        <h2>Что читает приложение</h2>
+        <h2>What the app reads</h2>
         <ul>
-          <li><strong>Базу медиатеки Фото.</strong> По кнопке «Обновить данные» Pinpast копирует файл базы медиатеки, берёт из копии координаты, дату и часовой пояс съёмки, название места, источник снимка (своя камера, мессенджер, общий альбом) и автора в общей медиатеке iCloud. После разбора копия удаляется. Сами изображения при этом не читаются.</li>
-          <li><strong>Превью снимка.</strong> Когда вы щёлкаете по точке или смотрите хронологию, превью запрашивается у Фото через PhotoKit. Изображение показывается на экране и никуда не сохраняется.</li>
-          <li><strong>Поездки без снимков.</strong> Файл <code>manual.json</code>, который вы заполняете сами.</li>
+          <li><strong>The Photos library database.</strong> When you refresh the data, Pinpast copies the database file of your Photos library and reads from the copy: coordinates, the date and time zone of each photo, place names, the photo's source (your camera, a messenger, a shared album), and who added it to a shared iCloud library. The copy is deleted right after. The images themselves are not read.</li>
+          <li><strong>Photo previews.</strong> When you click a point or watch the chronology, the preview is requested from Photos through PhotoKit. It is shown on screen and not saved anywhere.</li>
+          <li><strong>Trips without photos.</strong> The <code>manual.json</code> file you fill in yourself.</li>
         </ul>
-        <p>В медиатеку Pinpast ничего не записывает.</p>
+        <p>Pinpast never writes to your Photos library.</p>
 
-        <h2>Какие разрешения нужны</h2>
+        <h2>Permissions it needs</h2>
         <ul>
-          <li><strong>Полный доступ к диску</strong>: без него macOS не даёт скопировать базу медиатеки Фото.</li>
-          <li><strong>Доступ к Фото</strong>: для превью снимка, только чтение.</li>
-          <li><strong>Управление Фото</strong>: чтобы по кнопке «Открыть в Фото» показать снимок в самом приложении Фото.</li>
+          <li><strong>Full Disk Access</strong>: without it macOS does not allow copying the Photos library database.</li>
+          <li><strong>Photos</strong>: read-only, for photo previews.</li>
+          <li><strong>Automation of Photos</strong>: to show a photo in the Photos app when you choose Open in Photos.</li>
         </ul>
 
-        <h2>Где хранятся данные</h2>
-        <p><strong>Только на вашем Mac</strong>, в папке <code>~/Library/Application Support/Pinpast</code>: файл <code>library.json</code> с точками и местами и <code>manual.json</code> с поездками без снимков. Pinpast не синхронизирует их и не отправляет никуда. Если вы пользуетесь Time Machine, папка попадёт в резервную копию, как и остальная домашняя папка.</p>
+        <h2>Where your data is kept</h2>
+        <p><strong>Only on your Mac</strong>, in <code>~/Library/Application Support/Pinpast</code>: <code>library.json</code> with points and places, and <code>manual.json</code> with trips that have no photos. Pinpast does not sync them or send them anywhere. If you use Time Machine, the folder is backed up like the rest of your home folder.</p>
 
-        <h2>Сетевые обращения</h2>
+        <h2>Network connections</h2>
         <ul>
-          <li><strong>Подложка карты.</strong> Карту рисует Apple MapKit: он загружает с серверов Apple фрагменты карты для той области, которую вы смотрите. Ваши точки и маршруты в этих запросах не передаются. Обработка запросов регулируется политикой конфиденциальности Apple.</li>
-          <li><strong>Снимки из iCloud.</strong> Если оригинал снимка хранится только в iCloud, Фото докачивают его для превью через вашу учётную запись Apple.</li>
-          <li><strong>Проверка обновлений.</strong> Приложение периодически запрашивает <code>https://pinpast.perek.rest/appcast.xml</code> и скачивает обновления с того же сайта. В запросе нет ваших данных и профиля системы; сервер ведёт обычные журналы доступа (IP-адрес, user agent, время).</li>
+          <li><strong>The base map.</strong> The map is drawn by Apple MapKit, which loads map tiles from Apple's servers for the area you are looking at. Your points and routes are not part of these requests. Apple's handling of them is governed by Apple's privacy policy.</li>
+          <li><strong>Photos stored in iCloud.</strong> If a photo's original is only in iCloud, Photos downloads it for the preview through your Apple Account.</li>
+          <li><strong>Update checks.</strong> The app periodically fetches <code>https://pinpast.perek.rest/appcast.xml</code> to see whether a newer version exists, and downloads updates from the same site. The request carries none of your data and no system profile; the web server keeps ordinary access logs (IP address, user agent, time).</li>
         </ul>
-        <p>В Pinpast нет аналитики, сервиса отчётов о сбоях, рекламных идентификаторов и сторонних SDK, которые обращаются к сети.</p>
+        <p>Pinpast contains no analytics, no crash reporting service, no advertising identifiers, and no third-party SDK that talks to a network.</p>
 
-        <h2>Этот сайт</h2>
-        <p>pinpast.perek.rest: статический сайт без cookies, скриптов аналитики и форм. Шрифты загружаются из Google Fonts, который получает обычный запрос шрифта. Сервер ведёт обычные журналы доступа.</p>
+        <h2>This website</h2>
+        <p>pinpast.perek.rest is a static site with no cookies, no analytics scripts, and no forms. Fonts are loaded from Google Fonts, which receives the usual font request. The web server keeps ordinary access logs. The screenshots show one of the author's past trips.</p>
 
-        <h2>Как удалить данные</h2>
-        <p>Закройте Pinpast и удалите папку <code>~/Library/Application Support/Pinpast</code>. Удаление приложения её не трогает, чтобы переустановка сохранила ваши поездки без снимков. Больше копий нигде нет. Выданные разрешения можно отозвать в разделе «Конфиденциальность и безопасность» Системных настроек.</p>
+        <h2>Deleting your data</h2>
+        <p>Quit Pinpast and delete <code>~/Library/Application Support/Pinpast</code>. Uninstalling the app does not delete it for you, on purpose, so that a reinstall keeps your trips without photos. No other copy exists. You can revoke the permissions in Privacy &amp; Security in System Settings.</p>
 
-        <h2>Изменения</h2>
-        <p>Если эта страница изменится, новая версия появится здесь с новой датой. Сервера у приложения нет, поэтому никакое изменение не может незаметно начать отправлять данные: для этого нужна новая версия приложения.</p>
+        <h2>Changes</h2>
+        <p>If this policy changes, the new version is published here with an updated date. Since the app has no server, no change can quietly start sending data anywhere: that would take a new version of the app, which you choose to install.</p>
       </article>
     </div>
   </section>
@@ -97,8 +97,8 @@
       </div>
     </div>
     <nav class="col-nav">
-      <a href="/">Главная</a>
-      <a href="downloads/Pinpast-latest.dmg">Скачать</a>
+      <a href="/">Home</a>
+      <a href="downloads/Pinpast-latest.dmg">Download</a>
     </nav>
   </div>
 </footer>

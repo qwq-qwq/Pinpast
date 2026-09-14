@@ -6,10 +6,10 @@ enum MapMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .points: "Точки"
-        case .heat: "Тепловая"
-        case .countries: "Страны"
-        case .sequence: "Хронология"
+        case .points: "Points"
+        case .heat: "Heat map"
+        case .countries: "Countries"
+        case .sequence: "Chronology"
         }
     }
 }
@@ -20,9 +20,9 @@ enum BaseMap: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .physical: "Физическая"
-        case .satellite: "Спутник"
-        case .political: "Политическая"
+        case .physical: "Physical"
+        case .satellite: "Satellite"
+        case .political: "Political"
         }
     }
     var symbol: String {
@@ -39,10 +39,10 @@ enum ListTab: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .trips: "Поездки"
-        case .countries: "Страны"
-        case .cities: "Города"
-        case .places: "Места"
+        case .trips: "Trips"
+        case .countries: "Countries"
+        case .cities: "Cities"
+        case .places: "Places"
         }
     }
 }
@@ -66,6 +66,7 @@ enum RefreshPhase: Equatable {
 @MainActor @Observable
 final class LibraryStore {
     static let routeMaxDays = 400 // на более длинном периоде маршрут превращается в клубок
+    private static let mineOnlyKey = "mineOnly"
 
     let storage = Storage()
 
@@ -77,9 +78,11 @@ final class LibraryStore {
     private var manualStamp: Date?
     var phase: RefreshPhase = .idle
 
-    private(set) var mineOnly = true
+    private(set) var mineOnly = UserDefaults.standard.object(forKey: LibraryStore.mineOnlyKey) as? Bool ?? true
     private(set) var range: ClosedRange<Int>?
     private(set) var selectedTrip: Trip?
+    /// Период, из которого открыли поездку: кнопка «назад» возвращает к нему
+    private(set) var periodBeforeTrip: ClosedRange<Int>?
 
     private(set) var filter: PointFilter?
     private(set) var stays: [Stay] = []
@@ -112,13 +115,27 @@ final class LibraryStore {
     func setMineOnly(_ value: Bool) {
         guard value != mineOnly else { return }
         mineOnly = value
+        UserDefaults.standard.set(value, forKey: Self.mineOnlyKey)
         recompute()
     }
 
-    func select(range: ClosedRange<Int>?, trip: Trip? = nil) {
+    func select(range: ClosedRange<Int>?) {
         self.range = range
+        selectedTrip = nil
+        updatePeriod()
+    }
+
+    func open(_ trip: Trip) {
+        if selectedTrip == nil { periodBeforeTrip = range } // из поездки в поездку: назад всё равно к исходному периоду
+        range = trip.startDay...trip.endDay
         selectedTrip = trip
         updatePeriod()
+    }
+
+    /// Назад из поездки к периоду, из которого её открыли
+    func closeTrip() {
+        guard selectedTrip != nil else { return }
+        select(range: periodBeforeTrip)
     }
 
     func selectYear(_ year: Int?) {
@@ -137,7 +154,7 @@ final class LibraryStore {
             exclusions = resolved.exclusions
             manualError = nil
         } catch {
-            manualError = "manual.json не прочитан: \(error.localizedDescription)"
+            manualError = "Could not read manual.json: \(error.localizedDescription)"
         }
         if recalculate { recompute() }
     }

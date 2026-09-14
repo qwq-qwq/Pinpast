@@ -11,6 +11,17 @@ struct SidebarView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
+                if store.selectedTrip != nil {
+                    Button {
+                        store.closeTrip()
+                        focus.show(store.summary?.box.map { .box($0) })
+                    } label: {
+                        Label(periodTitle(store.periodBeforeTrip), systemImage: "chevron.backward")
+                    }
+                    .buttonStyle(.borderless)
+                    .keyboardShortcut("[", modifiers: .command)
+                    .help("Back to \(periodTitle(store.periodBeforeTrip))")
+                }
                 Text(title)
                     .font(.system(size: 26, weight: .semibold))
                     .lineLimit(2)
@@ -18,12 +29,12 @@ struct SidebarView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(alignment: .top) {
-                    stat("Страны", store.summary?.countries.count ?? 0)
-                    stat("Города", store.summary?.cities.count ?? 0)
-                    stat("Поездки", store.periodTrips.count)
+                    stat("Countries", store.summary?.countries.count ?? 0)
+                    stat("Cities", store.summary?.cities.count ?? 0)
+                    stat("Trips", store.periodTrips.count)
                 }
                 .padding(.top, 10)
-                Picker("Список", selection: $tab) {
+                Picker("List", selection: $tab) {
                     ForEach(ListTab.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
@@ -48,8 +59,13 @@ struct SidebarView: View {
 
     private var title: String {
         if let trip = store.selectedTrip { return Labels.trip(trip) }
+        return periodTitle(store.range)
+    }
+
+    /// «2025», «Aug 25-31, 2025» или все годы «2009-2026»
+    private func periodTitle(_ range: ClosedRange<Int>?) -> String {
         guard let ds = store.dataset else { return "Pinpast" }
-        if let range = store.range {
+        if let range {
             let year = Format.year(range.lowerBound)
             if range == Format.yearStart(year)...(Format.yearStart(year + 1) - 1) { return String(year) }
             return Format.range(range.lowerBound, range.upperBound)
@@ -62,9 +78,9 @@ struct SidebarView: View {
         guard let summary = store.summary else { return "" }
         if let trip = store.selectedTrip, trip.isManual { return Labels.tripMeta(trip) }
         if summary.points == 0 {
-            return store.periodVisits.isEmpty ? "В этом периоде нет снимков с координатами." : "Снимков с координатами нет, есть поездки без снимков."
+            return store.periodVisits.isEmpty ? "No geotagged photos in this period." : "No geotagged photos, only trips without photos."
         }
-        let counts = "\(Format.days(summary.days)) со снимками, \(Format.photos(summary.points))"
+        let counts = "\(Format.days(summary.days)) with photos, \(Format.photos(summary.points))"
         if let trip = store.selectedTrip { return "\(Format.range(trip.startDay, trip.endDay)), \(counts)" }
         return counts
     }
@@ -80,11 +96,11 @@ struct SidebarView: View {
     @ViewBuilder private var trips: some View {
         let trips = store.periodTrips
         if trips.isEmpty {
-            Text("Поездок нет: все снимки периода в пределах \(Int(Geo.awayKm)) км от дома.").foregroundStyle(.secondary)
+            Text("No trips: all photos in this period are within \(Int(Geo.awayKm)) km of home.").foregroundStyle(.secondary)
         }
         ForEach(trips.suffix(Self.tripsShown).reversed()) { trip in
             Button {
-                store.select(range: trip.startDay...trip.endDay, trip: trip)
+                store.open(trip)
                 focus.show(trip.box.map { .box($0) })
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -101,7 +117,7 @@ struct SidebarView: View {
             .listRowBackground(store.selectedTrip?.id == trip.id ? Color.accentColor.opacity(0.15) : Color.clear)
         }
         if trips.count > Self.tripsShown {
-            Text("Показаны последние \(Self.tripsShown) из \(Format.number(trips.count)). Сузьте период на шкале.")
+            Text("Showing the latest \(Self.tripsShown) of \(Format.number(trips.count)). Narrow the period on the timeline.")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -111,20 +127,20 @@ struct SidebarView: View {
         let known = countries.filter { !$0.code.isEmpty }
         let inEurope = known.filter { Countries.europe.contains($0.code) }.count
         VStack(alignment: .leading, spacing: 6) {
-            Text("\(inEurope) из \(Countries.europe.count) стран Европы").font(.title3.weight(.semibold))
+            Text("\(inEurope) of \(Countries.europe.count) European countries").font(.title3.weight(.semibold))
             ProgressView(value: Double(inEurope), total: Double(Countries.europe.count)).tint(Theme.heat)
             if known.count > inEurope {
-                Text("и ещё \(Format.countries(known.count - inEurope)) за пределами Европы").font(.caption).foregroundStyle(.secondary)
+                Text("and \(Format.countries(known.count - inEurope)) outside Europe").font(.caption).foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 6)
         if countries.isEmpty {
-            Text("Стран в этом периоде нет.").foregroundStyle(.secondary)
+            Text("No countries in this period.").foregroundStyle(.secondary)
         }
         ForEach(countries) { country in
             row(flag: Countries.flag(country.code), name: Countries.name(country.code, fallback: country.name),
                 value: country.days > 0 ? Format.days(country.days) : "",
-                meta: Labels.years(country.firstDay, country.lastDay) + Labels.citiesSuffix(country.cities) + (country.photos == 0 ? ", без снимков" : "")) {
+                meta: Labels.years(country.firstDay, country.lastDay) + Labels.citiesSuffix(country.cities) + (country.photos == 0 ? ", no photos" : "")) {
                 focus.show(country.box.map { .box($0) })
             }
         }
@@ -133,12 +149,12 @@ struct SidebarView: View {
     @ViewBuilder private var cities: some View {
         let cities = store.summary?.cities ?? []
         if cities.isEmpty {
-            Text("Городов в этом периоде нет.").foregroundStyle(.secondary)
+            Text("No cities in this period.").foregroundStyle(.secondary)
         }
         ForEach(cities) { city in
             row(flag: Countries.flag(city.code), name: city.name, value: city.days > 0 ? Format.days(city.days) : "",
                 meta: [Countries.name(city.code, fallback: city.country), Labels.years(city.firstDay, city.lastDay), city.note,
-                       city.photos == 0 ? "без снимков" : ""].filter { !$0.isEmpty }.joined(separator: ", ")) {
+                       city.photos == 0 ? "no photos" : ""].filter { !$0.isEmpty }.joined(separator: ", ")) {
                 focus.show(.point(latitude: city.latitude, longitude: city.longitude, km: 30))
             }
         }
@@ -147,7 +163,7 @@ struct SidebarView: View {
     @ViewBuilder private var places: some View {
         let places = store.summary?.places ?? []
         if places.isEmpty {
-            Text("Мест в этом периоде нет.").foregroundStyle(.secondary)
+            Text("No places in this period.").foregroundStyle(.secondary)
         }
         ForEach(places) { place in
             Button {

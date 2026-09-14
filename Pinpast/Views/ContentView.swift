@@ -26,18 +26,21 @@ struct ContentView: View {
     @AppStorage("listTab") private var tab: ListTab = .trips
     @AppStorage("baseMap") private var baseMap: BaseMap = .physical
     @AppStorage("playbackPhoto") private var showsPlaybackPhoto = true
+    @AppStorage("playbackPhotoPlacement") private var photoPlacement = PhotoPanelPlacement.standard
+    @State private var mapSize = CGSize.zero
     @State private var focus = MapFocus()
     @State private var playback = Playback()
+    @State private var columns = NavigationSplitViewVisibility.automatic // automatic: состояние окна восстанавливается как обычно
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             SidebarView(tab: $tab, focus: focus)
                 .navigationSplitViewColumnWidth(min: 300, ideal: 350, max: 460)
         } detail: {
             detail
         }
         .navigationTitle("Pinpast")
-        .navigationSubtitle(store.generated.map { "Данные от \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Данных пока нет")
+        .navigationSubtitle(subtitle)
         .toolbar { toolbar }
         .onChange(of: mapMode) { _, mode in
             if mode == .countries { tab = .countries }
@@ -46,21 +49,28 @@ struct ContentView: View {
         .onChange(of: store.revision, initial: true) { playback.load(store) }
         #if DEBUG
         .task { await DebugSnapshot.runIfRequested(store: store, focus: focus, playback: playback) }
+        .onReceive(NotificationCenter.default.publisher(for: DebugSnapshot.showSidebar)) { _ in columns = .all }
         #endif
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in store.reloadManual() }
-        .alert("Нужен полный доступ к диску", isPresented: accessAlert) {
-            Button("Открыть настройки") {
+        .alert("Full Disk Access required", isPresented: accessAlert) {
+            Button("Open Settings") {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
             }
-            Button("Позже", role: .cancel) {}
+            Button("Later", role: .cancel) {}
         } message: {
-            Text("Pinpast копирует базу медиатеки Photos, а macOS пускает к ней только приложения с полным доступом к диску. Включите Pinpast в разделе «Конфиденциальность и безопасность» → «Полный доступ к диску» и обновите данные ещё раз.")
+            Text("Pinpast copies the Photos library database, and macOS lets only apps with Full Disk Access read it. Turn on Pinpast in System Settings > Privacy & Security > Full Disk Access, then refresh the data again.")
         }
-        .alert("Не удалось обновить данные", isPresented: failureAlert) {
+        .alert("Could not refresh data", isPresented: failureAlert) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(failureMessage)
         }
+    }
+
+    /// Часть карты под панелью снимка вместе с отступом: хронология ведёт карту так, чтобы текущий снимок под ней не прятался
+    private var photoReserved: CGRect {
+        guard photoPanelVisible, mapSize.width > 0 else { return .zero }
+        return photoPlacement.frame(in: mapSize).insetBy(dx: -PhotoPanelPlacement.margin, dy: -PhotoPanelPlacement.margin)
     }
 
     @ViewBuilder private var detail: some View {
@@ -70,10 +80,10 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 ZStack {
                     MapView(mode: mapMode, base: baseMap, focus: focus, playback: playback,
-                            reserved: photoPanelVisible ? PlaybackPhotoView.reserved : .zero, revision: store.revision, dark: colorScheme == .dark)
+                            reserved: photoReserved, revision: store.revision, dark: colorScheme == .dark)
                     VStack(alignment: .leading) {
                         HStack(alignment: .top) {
-                            Picker("Вид карты", selection: $mapMode) {
+                            Picker("Map view", selection: $mapMode) {
                                 ForEach(MapMode.allCases) { Text($0.title).tag($0) }
                             }
                             .pickerStyle(.segmented)
@@ -87,7 +97,7 @@ struct ContentView: View {
                             }
                             .pickerStyle(.menu)
                             .fixedSize()
-                            .help("Подложка карты")
+                            .help("Base map")
                         }
                         Spacer()
                         if mapMode == .sequence {
@@ -99,11 +109,10 @@ struct ContentView: View {
                     .padding(10)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
-                .overlay(alignment: .topTrailing) {
-                    if photoPanelVisible {
-                        PlaybackPhotoView(playback: playback)
-                            .padding(.top, PlaybackPhotoView.topInset)
-                            .padding(.trailing, 10)
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { mapSize = $0 }
+                .overlay {
+                    if photoPanelVisible, mapSize.width > 0 {
+                        PlaybackPhotoView(playback: playback, placement: photoPlacement, mapSize: mapSize) { photoPlacement = $0 }
                     }
                 }
                 Divider()
@@ -117,36 +126,21 @@ struct ContentView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItemGroup {
-            Picker("Период", selection: yearSelection) {
-                Text("Все годы").tag(Int?.none)
+        ToolbarItem {
+            Picker("Period", selection: yearSelection) {
+                Text("All years").tag(Int?.none)
                 ForEach(store.years, id: \.self) { Text(String($0)).tag(Int?.some($0)) }
             }
             .frame(width: 120)
-            Toggle("Только мои снимки", isOn: Binding(get: { store.mineOnly }, set: { store.setMineOnly($0) }))
-                .toggleStyle(.checkbox)
-                .help("Своя камера, без мессенджеров, общих альбомов и снимков других участников общей медиатеки")
-            refreshControl
         }
     }
 
-    @ViewBuilder private var refreshControl: some View {
+    /// Под заголовком окна: ход обновления, пока оно идёт (кнопка обновления в настройках), иначе дата данных
+    private var subtitle: String {
         switch store.phase {
-        case .copying:
-            HStack(spacing: 6) {
-                ProgressView().controlSize(.small)
-                Text("Копирование базы Photos…")
-            }
-        case let .extracting(fraction):
-            HStack(spacing: 6) {
-                ProgressView(value: fraction).frame(width: 80)
-                Text("Анализ \(Int(fraction * 100))%")
-            }
-        default:
-            Button { Task { await store.refresh() } } label: {
-                Label("Обновить данные", systemImage: "arrow.clockwise")
-            }
-            .help("Скопировать базу Photos, пересчитать карту и удалить копию")
+        case .copying: "Copying the Photos database…"
+        case let .extracting(fraction): "Analyzing \(Int(fraction * 100))%"
+        default: store.generated.map { "Updated \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "No data yet"
         }
     }
 
@@ -182,11 +176,11 @@ struct EmptyStateView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Данных пока нет").font(.title.weight(.semibold))
-            Text("Pinpast строит карту по геометкам снимков из Photos. Для этого приложение копирует базу медиатеки, извлекает из копии координаты, даты и места и удаляет копию. Сами снимки при этом не читаются; превью по щелчку на точку берётся из Фото только для показа. Ничего никуда не отправляется.")
+            Text("No data yet").font(.title.weight(.semibold))
+            Text("Pinpast builds a map from the geotags of your photos in Photos. To do that, it copies the library database, extracts coordinates, dates, and places from the copy, and deletes the copy. The photos themselves are not read; the preview you see when you click a point comes from Photos for display only. Nothing is sent anywhere.")
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: 460, alignment: .leading)
-            Button("Обновить данные") { Task { await store.refresh() } }
+            Button("Refresh Data") { Task { await store.refresh() } }
                 .buttonStyle(.borderedProminent)
                 .disabled(store.phase.isRunning)
         }
@@ -205,18 +199,18 @@ struct MapLegend: View {
             EmptyView() // у точек и хронологии легенда общая со шкалой времени
         case .heat:
             HStack(spacing: 8) {
-                Text("Мало дней")
+                Text("Fewer days")
                 Capsule()
-                    .fill(LinearGradient(colors: [Theme.heat.opacity(0.2), Theme.heat.opacity(0.92)], startPoint: .leading, endPoint: .trailing))
+                    .fill(LinearGradient(colors: Theme.heatGradient, startPoint: .leading, endPoint: .trailing))
                     .frame(width: 96, height: 8)
-                Text("много")
+                Text("more")
             }
             .modifier(LegendStyle())
         case .countries:
             let visited = store.summary?.countries.filter { !$0.code.isEmpty }.count ?? 0
             HStack(spacing: 8) {
                 HStack(spacing: 0) { ForEach([0, 2, 5], id: \.self) { Theme.political($0).frame(width: 6, height: 10) } }
-                Text("\(visited) \(Format.plural(visited, "посещённая страна", "посещённые страны", "посещённых стран"))")
+                Text("\(visited) \(Format.plural(visited, "country visited", "countries visited"))")
             }
             .modifier(LegendStyle())
         }

@@ -13,7 +13,7 @@ struct PlayerBar: View {
             }
             .buttonStyle(.borderless)
             .keyboardShortcut(.space, modifiers: [])
-            .help(playback.isPlaying ? "Пауза (пробел)" : "Показать снимки по порядку съёмки (пробел)")
+            .help(playback.isPlaying ? "Pause (Space)" : "Play photos in the order they were taken (Space)")
             .disabled(playback.sequence.isEmpty)
 
             Slider(value: Binding(get: { playback.position }, set: { playback.seek(to: $0) }),
@@ -31,25 +31,25 @@ struct PlayerBar: View {
             }
 
             Menu {
-                Picker("Скорость", selection: $playback.chosenRate) {
-                    Text("Авто: период примерно за минуту, сейчас \(Self.rateShort(playback.autoRate))").tag(Double?.none)
+                Picker("Speed", selection: $playback.chosenRate) {
+                    Text("Auto: the whole period in about a minute, now \(Self.rateShort(playback.autoRate))").tag(Double?.none)
                     ForEach(Playback.rates, id: \.self) { Text(Self.rateTitle($0)).tag(Double?.some($0)) }
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
             } label: {
-                Text(playback.chosenRate.map(Self.rateShort) ?? "Авто").monospacedDigit()
+                Text(playback.chosenRate.map(Self.rateShort) ?? "Auto").monospacedDigit()
             }
             .fixedSize()
-            .help("Скорость показа: \(Self.rateTitle(playback.rate))")
+            .help("Playback speed: \(Self.rateTitle(playback.rate))")
 
             Toggle(isOn: $showsPhoto) { Image(systemName: "photo") }
                 .toggleStyle(.button)
-                .help("Показывать текущий снимок")
+                .help("Show the current photo")
 
             Toggle(isOn: $playback.follow) { Image(systemName: "scope") }
                 .toggleStyle(.button)
-                .help("Вести карту за снимками")
+                .help("Follow the photos on the map")
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -63,30 +63,29 @@ struct PlayerBar: View {
     }
 
     private var headline: String {
-        guard let ds = store.dataset, let i = playback.head, i < ds.count, let local = headLocalSeconds else { return "Снимки по порядку съёмки" }
+        guard let ds = store.dataset, let i = playback.head, i < ds.count, let local = headLocalSeconds else { return "Photos in the order taken" }
         return "\(Format.dayText(ds.day[i])), \(Format.clock(localSeconds: local))"
     }
 
     private var detail: String {
         guard let ds = store.dataset, let i = playback.head, i < ds.count else {
-            return playback.sequence.isEmpty ? "В периоде нет снимков" : "\(Format.photos(playback.sequence.count)), пробел запускает показ"
+            return playback.sequence.isEmpty ? "No photos in this period" : "\(Format.photos(playback.sequence.count)), press Space to play"
         }
         let place = ds.placeLabels[Int(ds.snapshot.place[i])]
-        return "\(place.isEmpty ? "Место не определено" : place), \(Format.number(playback.shown)) из \(Format.number(playback.sequence.count))"
+        return "\(Format.number(playback.shown)) of \(Format.number(playback.sequence.count)), \(place.isEmpty ? "Unknown place" : place)"
     }
 
-    /// «1 снимок в 5 секунд», «25 снимков в секунду»
+    /// «1 photo every 5 seconds», «25 photos per second»
     static func rateTitle(_ rate: Double) -> String {
         if rate < 1 {
             let seconds = Int((1 / rate).rounded())
-            return "1 снимок в \(seconds) \(Format.plural(seconds, "секунду", "секунды", "секунд"))"
+            return seconds == 1 ? "1 photo per second" : "1 photo every \(seconds) seconds"
         }
-        let count = Int(rate.rounded())
-        return "\(Format.number(count)) \(Format.plural(count, "снимок", "снимка", "снимков")) в секунду"
+        return "\(Format.photos(Int(rate.rounded()))) per second"
     }
 
-    /// «0,2/с», «25/с»
+    /// «0.2/s», «25/s»
     static func rateShort(_ rate: Double) -> String {
-        (rate < 1 ? String(rate).replacingOccurrences(of: ".", with: ",") : Format.number(Int(rate.rounded()))) + "/с"
+        (rate < 1 ? String(rate) : Format.number(Int(rate.rounded()))) + "/s"
     }
 }

@@ -9,9 +9,9 @@ enum SQLiteError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case let .open(path, message, noPermission):
-            noPermission ? "Нет доступа к \(path). Приложению нужен полный доступ к диску." : "Не удалось открыть \(path): \(message)"
-        case let .query(message): "Ошибка запроса к базе: \(message)"
-        case let .backup(message): "Не удалось скопировать базу: \(message)"
+            noPermission ? "No access to \(path). Pinpast needs Full Disk Access." : "Could not open \(path): \(message)"
+        case let .query(message): "Database query failed: \(message)"
+        case let .backup(message): "Could not copy the database: \(message)"
         }
     }
 
@@ -30,7 +30,7 @@ final class SQLiteDatabase {
         let flags = readOnly ? SQLITE_OPEN_READONLY : (SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE)
         let rc = sqlite3_open_v2(path, &db, flags, nil)
         guard rc == SQLITE_OK, let db else {
-            let message = db.map { String(cString: sqlite3_errmsg($0)) } ?? "код \(rc)"
+            let message = db.map { String(cString: sqlite3_errmsg($0)) } ?? "code \(rc)"
             let noPermission = db.map { sqlite3_system_errno($0) } == EPERM
             sqlite3_close(db)
             throw SQLiteError.open(path: path, message: message, noPermission: noPermission)
@@ -84,7 +84,7 @@ final class SQLiteDatabase {
         let rc = sqlite3_backup_step(backup, -1)
         sqlite3_backup_finish(backup)
         guard rc == SQLITE_DONE else {
-            throw SQLiteError.backup(rc == SQLITE_BUSY || rc == SQLITE_LOCKED ? "база занята Photos" : from.lastError)
+            throw SQLiteError.backup(rc == SQLITE_BUSY || rc == SQLITE_LOCKED ? "the database is busy in Photos" : from.lastError)
         }
         try to.execute("PRAGMA journal_mode = DELETE")
     }

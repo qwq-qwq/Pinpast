@@ -16,17 +16,21 @@ struct PinpastApp: App {
         }
         .commands {
             CommandGroup(after: .appInfo) {
-                Button("Проверить обновления…") { updaterController.checkForUpdates(nil) }
+                Button("Check for Updates…") { updaterController.checkForUpdates(nil) }
             }
             CommandGroup(after: .newItem) {
-                Button("Обновить данные из Photos") { Task { await store.refresh() } }
+                Button("Refresh Data from Photos") { Task { await store.refresh() } }
                     .keyboardShortcut("r")
                     .disabled(store.phase.isRunning)
                 Divider()
-                Button("Открыть поездки без снимков (manual.json)") { NSWorkspace.shared.open(store.storage.manualURL) }
-                Button("Перечитать manual.json") { store.reloadManual(force: true) }
+                Button("Open Trips Without Photos (manual.json)") { NSWorkspace.shared.open(store.storage.manualURL) }
+                Button("Reload manual.json") { store.reloadManual(force: true) }
                     .keyboardShortcut("r", modifiers: [.command, .shift])
             }
+        }
+        Settings {
+            SettingsView()
+                .environment(store)
         }
     }
 }
