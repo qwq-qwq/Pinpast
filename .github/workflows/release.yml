@@ -1,8 +1,8 @@
 name: Release
 
-# Тег v1.2.3: подписанный Developer ID и нотарифицированный DMG, лента Sparkle на pinpast.perek.rest
-# и GitHub Release. Рецепт тот же, что у Tuku: archive + exportArchive, поэтому вложенные хелперы
-# Sparkle подписываются при экспорте и нотарификация их принимает.
+# Tag v1.2.3: a Developer ID signed and notarized DMG, the Sparkle feed on pinpast.perek.rest,
+# and a GitHub Release. Same recipe as Tuku: archive + exportArchive, so the nested Sparkle
+# helpers get signed on export and notarization accepts them.
 
 on:
   push:
@@ -39,7 +39,7 @@ jobs:
           else
             VERSION="0.0.0-dev"
           fi
-          # Sparkle сравнивает CFBundleVersion: номер запуска workflow всегда растёт
+          # Sparkle compares CFBundleVersion: the workflow run number always grows
           BUILD_NUMBER="${{ github.run_number }}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "build=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
@@ -107,7 +107,7 @@ jobs:
 
       - name: Write ExportOptions.plist
         run: |
-          # iCloud и других возможностей с профилем у Pinpast нет: профиль обеспечения не нужен
+          # Pinpast has no iCloud or other capabilities that need a profile: no provisioning profile required
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -199,8 +199,8 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          # Раздел «## VERSION - дата» из CHANGELOG.md: Markdown для GitHub Release, HTML для окна обновления Sparkle.
-          # Нет раздела: файлы пустые, релиз идёт без заметок
+          # The "## VERSION - date" section of CHANGELOG.md: Markdown for the GitHub Release, HTML for the Sparkle update window.
+          # No section: the files stay empty and the release goes out without notes
           python3 - "$VERSION" "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/notes.html" <<'PY'
           import html
           import sys
@@ -253,7 +253,7 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.GARAGE_S3_ACCESS_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.GARAGE_S3_SECRET_KEY }}
           AWS_DEFAULT_REGION: garage
-          # Garage 1.0.1 не понимает потоковые контрольные суммы новых awscli (как в деплое Jenkins)
+          # Garage 1.0.1 does not support the streaming checksums of newer awscli (same workaround as the Jenkins deploy)
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
           S3_ENDPOINT: https://s3.perek.rest
@@ -261,13 +261,13 @@ jobs:
           set -e
           DMG="build/Pinpast-$VERSION.dmg"
 
-          # Утилиты Sparkle (sign_update); версия та же, что у пакета в проекте
+          # Sparkle tools (sign_update); same version as the package in the project
           curl -sSL -o "$RUNNER_TEMP/sparkle.tar.xz" \
             "https://github.com/sparkle-project/Sparkle/releases/download/2.9.6/Sparkle-2.9.6.tar.xz"
           mkdir -p "$RUNNER_TEMP/sparkle"
           tar -xJf "$RUNNER_TEMP/sparkle.tar.xz" -C "$RUNNER_TEMP/sparkle"
 
-          # Подпись нотарифицированного и сшитого DMG: подпись покрывает финальные байты
+          # Sign the notarized and stapled DMG: the signature covers the final bytes
           KEY_FILE="$RUNNER_TEMP/sparkle_ed25519"
           printf '%s' "$SPARKLE_ED25519_PRIVATE_KEY" > "$KEY_FILE"
           SIG_LINE=$("$RUNNER_TEMP/sparkle/bin/sign_update" --ed-key-file "$KEY_FILE" "$DMG")
@@ -277,7 +277,7 @@ jobs:
           LENGTH=$(echo "$SIG_LINE" | sed -n 's/.*length="\([^"]*\)".*/\1/p')
           test -n "$ED_SIG" && test -n "$LENGTH"
 
-          # Текущая лента или заготовка при самом первом релизе
+          # The current feed, or a skeleton on the very first release
           if ! curl -sSf -o appcast.xml "https://pinpast.perek.rest/appcast.xml"; then
             cat > appcast.xml <<'XML'
           <?xml version="1.0" encoding="utf-8"?>
@@ -286,7 +286,7 @@ jobs:
               <title>Pinpast</title>
               <link>https://pinpast.perek.rest/appcast.xml</link>
               <description>Pinpast updates</description>
-              <language>ru</language>
+              <language>en</language>
             </channel>
           </rss>
           XML
@@ -303,8 +303,8 @@ jobs:
               notes = ""
           with open("appcast.xml") as f:
               s = f.read()
-          # Повторный запуск того же тега пересобирает DMG байт в байт иначе и перезаливает его:
-          # старый элемент остался бы с подписью файла, которого уже нет, поэтому он заменяется
+          # Re-running the same tag rebuilds the DMG byte-for-byte differently and re-uploads it:
+          # the old item would keep the signature of a file that no longer exists, so it is replaced
           item_re = re.compile(r"[ \t]*<item>.*?</item>\n", re.S)
           def drop_same_version(m):
               if f"<sparkle:shortVersionString>{version}<" in m.group(0):
@@ -323,7 +323,7 @@ jobs:
               </item>
           """
           item = "\n".join(line[10:] if line.startswith(" " * 10) else line for line in item.splitlines()) + "\n"
-          if notes: # заметки из CHANGELOG.md показывает окно обновления Sparkle
+          if notes: # notes from CHANGELOG.md are shown in the Sparkle update window
               item = item.replace("      <enclosure", f"      <description><![CDATA[\n{notes}\n      ]]></description>\n      <enclosure", 1)
           s = s.replace("  </channel>", item + "  </channel>", 1)
           with open("appcast.xml", "w") as f:
@@ -354,20 +354,20 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           {
-            echo "## Pinpast $VERSION для macOS"
+            echo "## Pinpast $VERSION for macOS"
             echo
             if [ -s "$RUNNER_TEMP/notes.md" ]; then
               cat "$RUNNER_TEMP/notes.md"
               echo
             fi
-            echo "Скачайте \`Pinpast-$VERSION.dmg\`, откройте и перетащите Pinpast в Applications."
+            echo "Download \`Pinpast-$VERSION.dmg\`, open it, and drag Pinpast to Applications."
             echo
-            echo "Приложение подписано Developer ID и нотарифицировано Apple, Gatekeeper не будет ругаться. Дальше оно обновляется само."
+            echo "The app is signed with Developer ID and notarized by Apple, so Gatekeeper will not complain. From then on it updates itself."
             echo
-            echo "### Что нужно для работы"
-            echo "- macOS 15 или новее"
-            echo "- Полный доступ к диску для «Обновить данные» (Системные настройки, Конфиденциальность и безопасность, Полный доступ к диску)"
-            echo "- Доступ к Фото и управление Фото macOS спросит сама при первом превью и первом «Открыть в Фото»"
+            echo "### Requirements"
+            echo "- macOS 15 or later"
+            echo "- Full Disk Access for Refresh Data (System Settings, Privacy & Security, Full Disk Access)"
+            echo "- macOS asks for Photos access and permission to control Photos on the first preview and the first Open in Photos"
           } > "$RUNNER_TEMP/release-body.md"
           cat "$RUNNER_TEMP/release-body.md"
 

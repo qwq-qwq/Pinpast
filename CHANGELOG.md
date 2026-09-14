@@ -1,19 +1,19 @@
 # Changelog
 
-Версии по `MAJOR.MINOR.PATCH`, тег `vX.Y.Z` запускает релиз. Раздел версии из этого файла попадает в GitHub Release и в окно обновления Sparkle, поэтому строки списков пишутся одной строкой.
+Versions follow `MAJOR.MINOR.PATCH`; a `vX.Y.Z` tag starts a release. The section for the tagged version goes into the GitHub Release and the Sparkle update window, so list items are written on a single line.
 
 ## 1.1.0 - 2026-09-14
 
-### Добавлено
-- Фокус на месте: правый щелчок по карте (город или страна ближайшего снимка, круг 5, 25 или 100 км) либо контекстное меню строки в списках стран, городов и мест. Шкала времени, тепловая карта, сводка, карта и хронология показывают только снимки этого места, период выбирается как обычно.
-- Метка фокуса с крестиком в панели; в списке поездок при фокусе остаются поездки через выбранное место.
-- Отладочный снимок окна принимает `-PinpastScope` (country, city, place, circle).
-- Этот changelog: раздел версии публикуется в GitHub Release и в ленте Sparkle.
+### Added
+- Place focus: right-click the map (the nearest photo's city or country, or a 5, 25, or 100 km circle) or use the context menu of a row in the Countries, Cities, and Places lists. The timeline, heat map, summary, map, and chronology show only photos from that place; the period is selected as usual.
+- A focus chip with a close button in the sidebar; with a focus active, the trip list keeps only trips that pass through the selected place.
+- The debug window snapshot accepts `-PinpastScope` (country, city, place, circle).
+- This changelog: the version section is published in the GitHub Release and in the Sparkle feed.
 
-### Изменено
-- При фокусе на месте маршрут между стоянками и счётчик стран Европы скрыты. Если в текущем периоде нет снимков из места, период сбрасывается на все годы.
-- Дом, стоянки и поездки по-прежнему считаются по всем снимкам: фокус не меняет разбор перемещений.
+### Changed
+- With a place focus active, the route between stays and the European countries counter are hidden. If the current period has no photos from the place, the period resets to all years.
+- Home, stays, and trips are still computed from all photos: the focus does not change how movement is analyzed.
 
 ## 1.0.0 - 2026-09-14
 
-Первый релиз: карта перемещений по геометкам снимков из Photos. Точки по расстоянию от дома, тепловая карта дней, скретч-карта стран, хронология с фотографией и циферблатом, поездки и стоянки, поездки без снимков из `manual.json`, автообновление через Sparkle.
+First release: a travel map built from the geotags of your photos in Photos. Points colored by distance from home, a heat map of days, a scratch map of countries, a chronology with the photo and a clock face, trips and stays, trips without photos from `manual.json`, and automatic updates via Sparkle.
