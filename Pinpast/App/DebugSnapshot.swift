@@ -4,7 +4,8 @@ import AppKit
 /// Отладочный снимок окна без разрешения на запись экрана: приложение рисует своё окно само.
 /// Запуск: -PinpastSnapshotPath путь.png, по желанию -mapMode, -listTab, -baseMap satellite, -PinpastAppearance dark, -PinpastYear 2024,
 /// -PinpastSettings YES (снять окно настроек), -PinpastPlayback 0.6 (доля показанных снимков хронологии), -PinpastTripDay 2025-08-24 (поездка, в которую входит этот день),
-/// -PinpastRange 2025-08-21,2025-08-27 (период). Боковая панель на снимке всегда развёрнута.
+/// -PinpastRange 2025-08-21,2025-08-27 (период), -PinpastScope country:UA (фокус на месте: country:KEY, city:NAME|KEY, place:LABEL,
+/// circle:LAT,LON,KM). Боковая панель на снимке всегда развёрнута.
 /// Сохраняет PNG и закрывается.
 @MainActor
 enum DebugSnapshot {
@@ -39,6 +40,10 @@ enum DebugSnapshot {
             store.select(range: from...to)
             focus.show(store.summary?.box.map { .box($0) })
         }
+        if let spec = defaults.string(forKey: "PinpastScope"), let scope = scope(from: spec) {
+            store.setScope(scope)
+            focus.show(store.summary?.box.map { .box($0) })
+        }
         let played = defaults.double(forKey: "PinpastPlayback")
         if played > 0 {
             playback.load(store)
@@ -62,6 +67,26 @@ enum DebugSnapshot {
             }
         }
         NSApp.terminate(nil)
+    }
+
+    /// Фокус на месте из аргумента запуска: country:UA, city:Lviv|UA, place:LABEL, circle:49.84,24.03,25
+    private static func scope(from spec: String) -> PlaceScope? {
+        guard let colon = spec.firstIndex(of: ":") else { return nil }
+        let kind = spec[..<colon], value = String(spec[spec.index(after: colon)...])
+        switch kind {
+        case "country": return .country(key: value, title: Countries.name(value, fallback: value))
+        case "city":
+            let parts = value.components(separatedBy: "|")
+            guard parts.count == 2 else { return nil }
+            return .city(name: parts[0], countryKey: parts[1], title: "\(parts[0]), \(Countries.name(parts[1], fallback: parts[1]))")
+        case "place": return .place(label: value)
+        case "circle":
+            let numbers = value.components(separatedBy: ",").compactMap(Double.init)
+            guard numbers.count == 3 else { return nil }
+            return .circle(latitude: numbers[0], longitude: numbers[1], km: numbers[2],
+                           title: "Within \(Int(numbers[2])) km of \(numbers[0]), \(numbers[1])")
+        default: return nil
+        }
     }
 
     /// Окно целиком, с боковой панелью и заголовком. CGWindowListCreateImage в SDK macOS 15 недоступен из Swift,

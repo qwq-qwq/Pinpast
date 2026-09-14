@@ -25,6 +25,9 @@ struct MapView: NSViewRepresentable {
         map.isPitchEnabled = false
         map.showsZoomControls = true
         map.addGestureRecognizer(NSClickGestureRecognizer(target: context.coordinator, action: #selector(MapCoordinator.handleClick(_:))))
+        let rightClick = NSClickGestureRecognizer(target: context.coordinator, action: #selector(MapCoordinator.handleRightClick(_:)))
+        rightClick.buttonMask = 0x2 // правая кнопка: меню фокуса на месте
+        map.addGestureRecognizer(rightClick)
         context.coordinator.map = map
         context.coordinator.playbackView = container.playback
         return container
@@ -145,7 +148,7 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, NSPopoverDelegate {
         popup = nil
         closePhoto()
         playbackView?.isHidden = mode != .sequence
-        guard let ds = store.dataset, let filter = store.filter else { return }
+        guard let ds = store.dataset, store.scoped.count == ds.count else { return }
         if index == nil || indexedDataset !== ds {
             index = PointIndex(ds)
             indexedDataset = ds
@@ -153,7 +156,7 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, NSPopoverDelegate {
         guard let index else { return }
 
         let bounds = store.bounds
-        var visible = filter.include
+        var visible = store.scoped
         for i in 0..<ds.count where visible[i] {
             visible[i] = ds.day[i] >= bounds.lowerBound && ds.day[i] <= bounds.upperBound
         }
@@ -250,7 +253,8 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, NSPopoverDelegate {
             return
         }
 
-        guard let filter = store.filter, map.region.span.latitudeDelta > 0 else { return }
+        let scoped = store.scoped
+        guard scoped.count == ds.count, map.region.span.latitudeDelta > 0 else { return }
         let bounds = store.bounds
         let metersPerPoint = map.visibleMapRect.width / Double(map.bounds.width) / MKMapPointsPerMeterAtLatitude(coordinate.latitude)
         let radius = MKMapPointsPerMeterAtLatitude(coordinate.latitude) * metersPerPoint * 12 // промах до 12 pt
@@ -259,7 +263,7 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, NSPopoverDelegate {
         let shown = mode == .sequence ? playback.map { Set($0.sequence.prefix($0.shown)) } : nil
         var found: [(index: Int, distance: Double)] = []
         index.forEach(in: MKMapRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)) { i in
-            guard filter.include[i], ds.day[i] >= bounds.lowerBound, ds.day[i] <= bounds.upperBound, shown?.contains(i) ?? true else { return }
+            guard scoped[i], ds.day[i] >= bounds.lowerBound, ds.day[i] <= bounds.upperBound, shown?.contains(i) ?? true else { return }
             let distance = hypot(index.points[i].x - center.x, index.points[i].y - center.y)
             if distance <= radius { found.append((i, distance)) }
         }
@@ -271,6 +275,77 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, NSPopoverDelegate {
                                       isTruncated: found.count > limit)
         model.load()
         showPhoto(model, at: index.points[nearest], in: map)
+    }
+
+    // MARK: - Фокус на месте
+
+    @objc func handleRightClick(_ gesture: NSClickGestureRecognizer) {
+        guard let map else { return }
+        let location = gesture.location(in: map)
+        contextMenu(at: location)?.popUp(positioning: nil, at: location, in: map)
+    }
+
+    /// Правый щелчок: фокус на городе или стране ближайшего снимка либо на круге вокруг точки.
+    /// Обратного геокодирования в приложении нет, имена берутся у ближайшего снимка из фильтра
+    private func contextMenu(at location: NSPoint) -> NSMenu? {
+        guard let map, let store, let ds = store.dataset, let filter = store.filter, let index else { return nil }
+        let coordinate = map.convert(location, toCoordinateFrom: map)
+        let near = nearest(to: coordinate, ds: ds, include: filter.include, index: index, withinKm: 100)
+        let place = near.map { ds.snapshot.places[Int(ds.snapshot.place[$0.index])] }
+        let countryKey = place.map { $0.code.isEmpty ? $0.country : $0.code } ?? ""
+        let countryName = place.map { Countries.name($0.code, fallback: $0.country) } ?? ""
+        let menu = NSMenu()
+        var spot = String(format: "%.2f, %.2f", coordinate.latitude, coordinate.longitude)
+        if let near, let place, near.km <= 25, !place.city.isEmpty {
+            spot = place.city
+            add(to: menu, "Only \(place.city), \(countryName)", .city(name: place.city, countryKey: countryKey, title: "\(place.city), \(countryName)"))
+        }
+        if !countryKey.isEmpty {
+            add(to: menu, ["Only", Countries.flag(place?.code ?? ""), countryName].filter { !$0.isEmpty }.joined(separator: " "),
+                .country(key: countryKey, title: countryName))
+        }
+        if !menu.items.isEmpty { menu.addItem(.separator()) }
+        for km in [5.0, 25.0, 100.0] {
+            add(to: menu, "Only within \(Int(km)) km",
+                .circle(latitude: coordinate.latitude, longitude: coordinate.longitude, km: km, title: "Within \(Int(km)) km of \(spot)"))
+        }
+        if store.scope != nil {
+            menu.addItem(.separator())
+            add(to: menu, "All places", nil)
+        }
+        return menu
+    }
+
+    private func add(to menu: NSMenu, _ title: String, _ scope: PlaceScope?) {
+        let item = NSMenuItem(title: title, action: #selector(applyScope(_:)), keyEquivalent: "")
+        item.target = self
+        item.representedObject = scope.map(ScopeBox.init)
+        menu.addItem(item)
+    }
+
+    @objc private func applyScope(_ sender: NSMenuItem) {
+        guard let store, let map else { return }
+        let scope = (sender.representedObject as? ScopeBox)?.scope
+        store.setScope(scope)
+        if case let .circle(latitude, longitude, km, _)? = scope {
+            show(.point(latitude: latitude, longitude: longitude, km: km * 2.4), in: map, animated: true)
+        } else if let box = store.summary?.box {
+            show(.box(box), in: map, animated: true)
+        }
+    }
+
+    /// Ближайший снимок из фильтра не дальше km от точки
+    private func nearest(to coordinate: CLLocationCoordinate2D, ds: Dataset, include: [Bool], index: PointIndex,
+                         withinKm km: Double) -> (index: Int, km: Double)? {
+        let center = MKMapPoint(coordinate)
+        let radius = MKMapPointsPerMeterAtLatitude(coordinate.latitude) * km * 1000
+        var best: (index: Int, km: Double)?
+        index.forEach(in: MKMapRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)) { i in
+            guard include[i] else { return }
+            let distance = Geo.haversine(coordinate.latitude, coordinate.longitude, ds.snapshot.latitude[i], ds.snapshot.longitude[i])
+            if distance <= km, distance < (best?.km ?? .infinity) { best = (i, distance) }
+        }
+        return best
     }
 
     private func calloutItem(_ i: Int, ds: Dataset) -> PhotoCalloutItem {
@@ -399,6 +474,12 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, NSPopoverDelegate {
             map.setCenter(coordinate, animated: true)
         }
     }
+}
+
+/// Фокус в representedObject пункта меню: enum туда напрямую не положить
+private final class ScopeBox {
+    let scope: PlaceScope
+    init(_ scope: PlaceScope) { self.scope = scope }
 }
 
 // MARK: - Аннотации

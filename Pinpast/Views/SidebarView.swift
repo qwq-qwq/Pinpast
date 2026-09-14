@@ -22,6 +22,25 @@ struct SidebarView: View {
                     .keyboardShortcut("[", modifiers: .command)
                     .help("Back to \(periodTitle(store.periodBeforeTrip))")
                 }
+                if let scope = store.scope {
+                    HStack(spacing: 5) {
+                        Image(systemName: "scope")
+                        Text(scope.title).lineLimit(1)
+                        Button {
+                            store.setScope(nil)
+                            focus.show(store.summary?.box.map { .box($0) })
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Show all places")
+                    }
+                    .font(.callout)
+                    .padding(.leading, 8)
+                    .padding(.trailing, 5)
+                    .padding(.vertical, 4)
+                    .background(Color.accentColor.opacity(0.15), in: Capsule())
+                }
                 Text(title)
                     .font(.system(size: 26, weight: .semibold))
                     .lineLimit(2)
@@ -78,7 +97,8 @@ struct SidebarView: View {
         guard let summary = store.summary else { return "" }
         if let trip = store.selectedTrip, trip.isManual { return Labels.tripMeta(trip) }
         if summary.points == 0 {
-            return store.periodVisits.isEmpty ? "No geotagged photos in this period." : "No geotagged photos, only trips without photos."
+            if !store.periodVisits.isEmpty { return "No geotagged photos, only trips without photos." }
+            return store.scope == nil ? "No geotagged photos in this period." : "No photos from this place in this period."
         }
         let counts = "\(Format.days(summary.days)) with photos, \(Format.photos(summary.points))"
         if let trip = store.selectedTrip { return "\(Format.range(trip.startDay, trip.endDay)), \(counts)" }
@@ -96,7 +116,8 @@ struct SidebarView: View {
     @ViewBuilder private var trips: some View {
         let trips = store.periodTrips
         if trips.isEmpty {
-            Text("No trips: all photos in this period are within \(Int(Geo.awayKm)) km of home.").foregroundStyle(.secondary)
+            Text(store.scope == nil ? "No trips: all photos in this period are within \(Int(Geo.awayKm)) km of home."
+                 : "No trips through this place in this period.").foregroundStyle(.secondary)
         }
         ForEach(trips.suffix(Self.tripsShown).reversed()) { trip in
             Button {
@@ -126,21 +147,24 @@ struct SidebarView: View {
         let countries = store.summary?.countries ?? []
         let known = countries.filter { !$0.code.isEmpty }
         let inEurope = known.filter { Countries.europe.contains($0.code) }.count
-        VStack(alignment: .leading, spacing: 6) {
-            Text("\(inEurope) of \(Countries.europe.count) European countries").font(.title3.weight(.semibold))
-            ProgressView(value: Double(inEurope), total: Double(Countries.europe.count)).tint(Theme.heat)
-            if known.count > inEurope {
-                Text("and \(Format.countries(known.count - inEurope)) outside Europe").font(.caption).foregroundStyle(.secondary)
+        if store.scope == nil { // при фокусе на месте счётчик Европы бессмыслен
+            VStack(alignment: .leading, spacing: 6) {
+                Text("\(inEurope) of \(Countries.europe.count) European countries").font(.title3.weight(.semibold))
+                ProgressView(value: Double(inEurope), total: Double(Countries.europe.count)).tint(Theme.heat)
+                if known.count > inEurope {
+                    Text("and \(Format.countries(known.count - inEurope)) outside Europe").font(.caption).foregroundStyle(.secondary)
+                }
             }
+            .padding(.vertical, 6)
         }
-        .padding(.vertical, 6)
         if countries.isEmpty {
             Text("No countries in this period.").foregroundStyle(.secondary)
         }
         ForEach(countries) { country in
             row(flag: Countries.flag(country.code), name: Countries.name(country.code, fallback: country.name),
                 value: country.days > 0 ? Format.days(country.days) : "",
-                meta: Labels.years(country.firstDay, country.lastDay) + Labels.citiesSuffix(country.cities) + (country.photos == 0 ? ", no photos" : "")) {
+                meta: Labels.years(country.firstDay, country.lastDay) + Labels.citiesSuffix(country.cities) + (country.photos == 0 ? ", no photos" : ""),
+                scope: .country(key: country.id, title: Countries.name(country.code, fallback: country.name))) {
                 focus.show(country.box.map { .box($0) })
             }
         }
@@ -154,7 +178,9 @@ struct SidebarView: View {
         ForEach(cities) { city in
             row(flag: Countries.flag(city.code), name: city.name, value: city.days > 0 ? Format.days(city.days) : "",
                 meta: [Countries.name(city.code, fallback: city.country), Labels.years(city.firstDay, city.lastDay), city.note,
-                       city.photos == 0 ? "no photos" : ""].filter { !$0.isEmpty }.joined(separator: ", ")) {
+                       city.photos == 0 ? "no photos" : ""].filter { !$0.isEmpty }.joined(separator: ", "),
+                scope: city.photos == 0 ? nil : .city(name: city.name, countryKey: city.code.isEmpty ? city.country : city.code,
+                                                       title: "\(city.name), \(Countries.name(city.code, fallback: city.country))")) {
                 focus.show(.point(latitude: city.latitude, longitude: city.longitude, km: 30))
             }
         }
@@ -177,10 +203,11 @@ struct SidebarView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .contextMenu { focusButton(.place(label: place.name)) }
         }
     }
 
-    private func row(flag: String, name: String, value: String, meta: String, action: @escaping () -> Void) -> some View {
+    private func row(flag: String, name: String, value: String, meta: String, scope: PlaceScope?, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(flag).frame(width: 22, alignment: .leading)
@@ -196,5 +223,21 @@ struct SidebarView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .contextMenu { if let scope { focusButton(scope) } }
+    }
+
+    /// Пункт контекстного меню: фокус на месте строки, карта подвигается к его снимкам в периоде
+    @ViewBuilder private func focusButton(_ scope: PlaceScope) -> some View {
+        if store.scope == scope {
+            Button("All places") {
+                store.setScope(nil)
+                focus.show(store.summary?.box.map { .box($0) })
+            }
+        } else {
+            Button("Only \(scope.title)") {
+                store.setScope(scope)
+                focus.show(store.summary?.box.map { .box($0) })
+            }
+        }
     }
 }

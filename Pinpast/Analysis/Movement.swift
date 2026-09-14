@@ -100,6 +100,9 @@ struct Trip: Identifiable, Equatable {
     let isManual: Bool
     let startDay: Int
     let endDay: Int
+    /// Индексы первого и последнего снимка поездки; у поездки без снимков диапазон пустой
+    let first: Int
+    let last: Int
     let points: Int
     let days: Int
     let maxDistance: Double
@@ -112,6 +115,9 @@ struct Trip: Identifiable, Equatable {
 
     var id: String { "\(isManual ? "m" : "p")\(startDay)-\(endDay)-\(country)" }
     var length: Int { endDay - startDay + 1 }
+
+    /// Есть ли в поездке снимки из маски: при фокусе на месте в списке остаются поездки через него
+    func intersects(_ mask: [Bool]) -> Bool { first <= last && mask[first...last].contains(true) }
 }
 
 /// Счётчик по убыванию; при равенстве сохраняет порядок появления.
@@ -277,6 +283,7 @@ enum Movement {
         let top = cities.ranked().first { key in shown.contains(key.components(separatedBy: "|").last ?? "") }
         let parts = top?.components(separatedBy: "|") ?? []
         return Trip(isManual: false, startDay: run.map(\.startDay).min() ?? 0, endDay: run.map(\.endDay).max() ?? 0,
+                    first: run[0].first, last: run[run.count - 1].last,
                     points: points, days: daySet.count, maxDistance: maxDistance, band: Geo.band(forKm: maxDistance),
                     city: parts.first ?? "", country: parts.count > 1 ? parts[1] : (shown.first ?? ""), countries: shown,
                     box: points > 0 ? box : nil, places: [])
@@ -287,7 +294,7 @@ enum Movement {
         visits.map { visit in
             let home = ds.home(forYear: visit.year)
             let maxDistance = visit.places.map { Geo.haversine(home.latitude, home.longitude, $0.lat, $0.lon) }.max() ?? 0
-            return Trip(isManual: true, startDay: visit.firstDay, endDay: visit.lastDay, points: 0, days: visit.days,
+            return Trip(isManual: true, startDay: visit.firstDay, endDay: visit.lastDay, first: 0, last: -1, points: 0, days: visit.days,
                         maxDistance: maxDistance, band: Geo.band(forKm: maxDistance), city: "", country: visit.code,
                         countries: [visit.code], box: Geo.robustBox(latitudes: visit.places.map(\.lat), longitudes: visit.places.map(\.lon)),
                         places: visit.places.map(\.name))

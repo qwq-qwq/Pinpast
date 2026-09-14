@@ -50,9 +50,9 @@ final class Playback {
         guard store.revision != loadedRevision else { return }
         loadedRevision = store.revision
         pause()
-        if let ds = store.dataset, let filter = store.filter {
-            let bounds = store.bounds
-            sequence = (0..<ds.count).filter { filter.include[$0] && ds.day[$0] >= bounds.lowerBound && ds.day[$0] <= bounds.upperBound }
+        if let ds = store.dataset, store.scoped.count == ds.count {
+            let bounds = store.bounds, scoped = store.scoped
+            sequence = (0..<ds.count).filter { scoped[$0] && ds.day[$0] >= bounds.lowerBound && ds.day[$0] <= bounds.upperBound }
             dayOf = ds.day
         } else {
             sequence = []

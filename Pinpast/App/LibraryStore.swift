@@ -85,6 +85,10 @@ final class LibraryStore {
     private(set) var periodBeforeTrip: ClosedRange<Int>?
 
     private(set) var filter: PointFilter?
+    /// Фокус на месте; nil: все места
+    private(set) var scope: PlaceScope?
+    /// Фильтр плюс фокус: по этой маске строятся шкала, тепловая, сводка, карта и хронология
+    private(set) var scoped: [Bool] = []
     private(set) var stays: [Stay] = []
     private(set) var trips: [Trip] = []
     private(set) var days: [Int: DayAggregate] = [:]
@@ -143,6 +147,14 @@ final class LibraryStore {
         select(range: Format.yearStart(year)...(Format.yearStart(year + 1) - 1))
     }
 
+    /// Фокус на месте. Период и открытая поездка остаются; если в периоде нет снимков из этого места, берутся все годы
+    func setScope(_ scope: PlaceScope?) {
+        guard scope != self.scope else { return }
+        self.scope = scope
+        rescope()
+        if scope != nil, summary?.points == 0, range != nil { select(range: nil) }
+    }
+
     /// Перечитывает manual.json. При активации окна пересчёт только если файл изменился: иначе сбросился бы выбор поездки.
     func reloadManual(recalculate: Bool = true, force: Bool = false) {
         let stamp = try? FileManager.default.attributesOfItem(atPath: storage.manualURL.path)[.modificationDate] as? Date
@@ -194,22 +206,38 @@ final class LibraryStore {
         guard let ds = dataset else { return }
         let filter = Movement.filter(ds, mineOnly: mineOnly, exclusions: exclusions)
         self.filter = filter
-        days = Summary.dayAggregates(ds, include: filter.include)
-        weights = Summary.dayWeights(ds, include: filter.include, days: days)
         stays = Movement.stays(ds, filter.include)
         trips = Movement.trips(ds, filter.include, stays)
         selectedTrip = nil
+        rescope()
+    }
+
+    /// Маска фокуса поверх фильтра и всё, что считается по ней. Стоянки и поездки не трогает: они по полной хронологии
+    private func rescope() {
+        guard let ds = dataset, let filter else { return }
+        if let scope {
+            let mask = scope.mask(ds)
+            scoped = (0..<ds.count).map { filter.include[$0] && mask[$0] }
+        } else {
+            scoped = filter.include
+        }
+        days = Summary.dayAggregates(ds, include: scoped)
+        weights = Summary.dayWeights(ds, include: scoped, days: days)
         updatePeriod()
     }
 
     private func updatePeriod() {
-        guard let ds = dataset, let filter else { return }
+        guard let ds = dataset, scoped.count == ds.count else { return }
         let bounds = self.bounds
-        periodVisits = visits.filter { range == nil || ($0.lastDay >= bounds.lowerBound && $0.firstDay <= bounds.upperBound) }
-        summary = Summary.summarize(ds, include: filter.include, from: bounds.lowerBound, to: bounds.upperBound, visits: periodVisits)
-        let photoTrips = trips.filter { $0.endDay >= bounds.lowerBound && $0.startDay <= bounds.upperBound }
+        periodVisits = visits.filter { visit in
+            (range == nil || (visit.lastDay >= bounds.lowerBound && visit.firstDay <= bounds.upperBound)) && (scope?.allows(visit) ?? true)
+        }
+        summary = Summary.summarize(ds, include: scoped, from: bounds.lowerBound, to: bounds.upperBound, visits: periodVisits)
+        let photoTrips = trips.filter { $0.endDay >= bounds.lowerBound && $0.startDay <= bounds.upperBound && (scope == nil || $0.intersects(scoped)) }
         periodTrips = (photoTrips + Movement.manualTrips(ds, periodVisits)).sorted { $0.startDay < $1.startDay }
-        route = bounds.upperBound - bounds.lowerBound <= Self.routeMaxDays ? Summary.routeStays(stays, from: bounds.lowerBound, to: bounds.upperBound) : []
+        // При фокусе на месте маршрут не рисуется: он шёл бы через стоянки, снимков которых на карте нет
+        route = scope == nil && bounds.upperBound - bounds.lowerBound <= Self.routeMaxDays
+            ? Summary.routeStays(stays, from: bounds.lowerBound, to: bounds.upperBound) : []
         revision += 1
     }
 }
