@@ -195,6 +195,55 @@ jobs:
           xcrun stapler staple "$DMG"
           xcrun stapler validate "$DMG"
 
+      - name: Release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # Раздел «## VERSION - дата» из CHANGELOG.md: Markdown для GitHub Release, HTML для окна обновления Sparkle.
+          # Нет раздела: файлы пустые, релиз идёт без заметок
+          python3 - "$VERSION" "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/notes.html" <<'PY'
+          import html
+          import sys
+          version, md_path, html_path = sys.argv[1:4]
+          section, inside = [], False
+          for line in open("CHANGELOG.md", encoding="utf-8").read().splitlines():
+              if line.startswith("## "):
+                  if inside:
+                      break
+                  heading = line[3:].strip()
+                  inside = heading == version or heading.startswith(version + " ")
+                  continue
+              if inside:
+                  section.append(line)
+          while section and not section[0].strip():
+              section.pop(0)
+          while section and not section[-1].strip():
+              section.pop()
+          out, in_list = [], False
+          for line in section:
+              s = line.strip()
+              if s.startswith("- "):
+                  if not in_list:
+                      out.append("<ul>")
+                      in_list = True
+                  out.append(f"<li>{html.escape(s[2:])}</li>")
+                  continue
+              if in_list:
+                  out.append("</ul>")
+                  in_list = False
+              if s.startswith("### "):
+                  out.append(f"<h3>{html.escape(s[4:])}</h3>")
+              elif s:
+                  out.append(f"<p>{html.escape(s)}</p>")
+          if in_list:
+              out.append("</ul>")
+          with open(md_path, "w", encoding="utf-8") as f:
+              f.write("\n".join(section) + ("\n" if section else ""))
+          with open(html_path, "w", encoding="utf-8") as f:
+              f.write("\n".join(out) + ("\n" if out else ""))
+          print(f"release notes for {version}: {len(section)} lines" if section else f"no CHANGELOG.md section for {version}")
+          PY
+
       - name: Publish Sparkle feed to pinpast.perek.rest
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -243,11 +292,15 @@ jobs:
           XML
           fi
 
-          python3 - "$VERSION" "$BUILD" "$ED_SIG" "$LENGTH" <<'PY'
+          python3 - "$VERSION" "$BUILD" "$ED_SIG" "$LENGTH" "$RUNNER_TEMP/notes.html" <<'PY'
           import re
           import sys
           from datetime import datetime, timezone
-          version, build, sig, length = sys.argv[1:5]
+          version, build, sig, length, notes_path = sys.argv[1:6]
+          try:
+              notes = open(notes_path, encoding="utf-8").read().strip()
+          except OSError:
+              notes = ""
           with open("appcast.xml") as f:
               s = f.read()
           # Повторный запуск того же тега пересобирает DMG байт в байт иначе и перезаливает его:
@@ -270,6 +323,8 @@ jobs:
               </item>
           """
           item = "\n".join(line[10:] if line.startswith(" " * 10) else line for line in item.splitlines()) + "\n"
+          if notes: # заметки из CHANGELOG.md показывает окно обновления Sparkle
+              item = item.replace("      <enclosure", f"      <description><![CDATA[\n{notes}\n      ]]></description>\n      <enclosure", 1)
           s = s.replace("  </channel>", item + "  </channel>", 1)
           with open("appcast.xml", "w") as f:
               f.write(s)
@@ -293,6 +348,29 @@ jobs:
           name: Pinpast-${{ steps.version.outputs.version }}.dmg
           path: build/Pinpast-${{ steps.version.outputs.version }}.dmg
 
+      - name: Write GitHub Release body
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          {
+            echo "## Pinpast $VERSION для macOS"
+            echo
+            if [ -s "$RUNNER_TEMP/notes.md" ]; then
+              cat "$RUNNER_TEMP/notes.md"
+              echo
+            fi
+            echo "Скачайте \`Pinpast-$VERSION.dmg\`, откройте и перетащите Pinpast в Applications."
+            echo
+            echo "Приложение подписано Developer ID и нотарифицировано Apple, Gatekeeper не будет ругаться. Дальше оно обновляется само."
+            echo
+            echo "### Что нужно для работы"
+            echo "- macOS 15 или новее"
+            echo "- Полный доступ к диску для «Обновить данные» (Системные настройки, Конфиденциальность и безопасность, Полный доступ к диску)"
+            echo "- Доступ к Фото и управление Фото macOS спросит сама при первом превью и первом «Открыть в Фото»"
+          } > "$RUNNER_TEMP/release-body.md"
+          cat "$RUNNER_TEMP/release-body.md"
+
       - name: Attach to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
@@ -300,14 +378,4 @@ jobs:
           files: build/Pinpast-${{ steps.version.outputs.version }}.dmg
           generate_release_notes: true
           fail_on_unmatched_files: true
-          body: |
-            ## Pinpast ${{ steps.version.outputs.version }} для macOS
-
-            Скачайте `Pinpast-${{ steps.version.outputs.version }}.dmg`, откройте и перетащите Pinpast в Applications.
-
-            Приложение подписано Developer ID и нотарифицировано Apple, Gatekeeper не будет ругаться. Дальше оно обновляется само.
-
-            ### Что нужно для работы
-            - macOS 15 или новее
-            - Полный доступ к диску для «Обновить данные» (Системные настройки, Конфиденциальность и безопасность, Полный доступ к диску)
-            - Доступ к Фото и управление Фото macOS спросит сама при первом превью и первом «Открыть в Фото»
+          body_path: ${{ runner.temp }}/release-body.md
