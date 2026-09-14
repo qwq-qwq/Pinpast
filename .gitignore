@@ -8,3 +8,6 @@ xcuserdata/
 *.xcuserstate
 .idea/
 .DS_Store
+
+# Заметки для Claude Code, только локально
+CLAUDE.md
