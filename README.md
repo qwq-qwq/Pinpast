@@ -70,8 +70,9 @@
 Открыть `Pinpast.xcodeproj` в Xcode 26, macOS 15+. Стек: SwiftUI, MapKit, Swift Charts, PhotoKit, SQLite3;
 единственная внешняя зависимость Sparkle 2.9.6 (SPM). Заметки для разработки: `CLAUDE.md`.
 Полигоны стран: Natural Earth 1:50m (общественное достояние), `Pinpast/Resources/countries.geojson`.
-Иконка: дизайн «Росчерк» из Claude Design (дуга маршрута и точка последнего снимка). PNG в `Pinpast/Assets.xcassets/AppIcon.appiconset`
-пересобирает `swift scripts/GenerateIcons.swift` из корня репозитория; для 16 и 32 px своя, более толстая геометрия.
+Иконка: дизайн «Перекрёсток в аксонометрии» из Claude Design (квартал в изометрии почти в цвет подложки, трейс маршрута
+с поворотом на перекрёстке и розовая точка последнего снимка). PNG в `Pinpast/Assets.xcassets/AppIcon.appiconset`
+пересобирает `swift scripts/GenerateIcons.swift` из корня репозитория; ниже 40 px город убирается, трейс из трёх точек.
 
 ## Релизы и обновления
 

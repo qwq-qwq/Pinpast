@@ -1,6 +1,6 @@
 /* ============================================================
    Pinpast: лендинг
-   Чернильный фон и терракотовая точка из иконки «Росчерк», настоящие скриншоты приложения.
+   Чернильный фон, кремовый трейс и розовая точка из иконки «Перекрёсток в аксонометрии», настоящие скриншоты приложения.
    Шрифты и сетка общие с лендингом Tuku.
    ============================================================ */
 
@@ -14,11 +14,11 @@
   --text:          #EDEADF;
   --text-mid:      #A39E8F;
   --text-muted:    #8B8677;
-  --route:         #E3DDCC;
-  --accent:        #C6532F;   /* точка последнего снимка */
-  --accent-deep:   #AF4526;   /* наведение на кнопку: белый текст сохраняет контраст */
-  --accent-light:  #E0724C;   /* ссылки на тёмном фоне */
-  --accent-soft:   rgba(198, 83, 47, 0.14);
+  --route:         #F2EDE0;   /* трейс маршрута */
+  --accent:        #F0479B;   /* точка последнего снимка */
+  --accent-deep:   #C21E7A;   /* наведение на кнопку: белый текст сохраняет контраст */
+  --accent-light:  #F676B7;   /* ссылки на тёмном фоне */
+  --accent-soft:   rgba(240, 71, 155, 0.14);
 
   /* Шрифты */
   --display:  "Bricolage Grotesque", ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif;
@@ -50,7 +50,7 @@ body {
   overflow-x: hidden;
 }
 
-::selection { background: var(--accent); color: #FFF7F0; }
+::selection { background: var(--accent); color: #FFF5FA; }
 
 a {
   color: inherit;
@@ -244,7 +244,7 @@ figure { margin: 0; }
   position: absolute;
   inset: -4% 12% auto;
   height: 60%;
-  background: radial-gradient(ellipse 50% 50% at 50% 45%, rgba(198, 83, 47, 0.16), transparent 70%);
+  background: radial-gradient(ellipse 50% 50% at 50% 45%, rgba(240, 71, 155, 0.14), transparent 70%);
   filter: blur(40px);
   pointer-events: none;
 }
