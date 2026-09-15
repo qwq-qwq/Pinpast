@@ -2,6 +2,13 @@
 
 Versions follow `MAJOR.MINOR.PATCH`; a `vX.Y.Z` tag starts a release. The section for the tagged version goes into the GitHub Release and the Sparkle update window, so list items are written on a single line.
 
+## 1.2.0 - 2026-09-15
+
+### Changed
+- New app icon, “Crossroads in axonometry”: an isometric city block almost the color of the background, a route trace that turns at the crossing, and a pink dot for the last photo. Below 40 px the city is dropped and the trace keeps three dots.
+- The landing page uses the same mark and the pink accent.
+- Release notes and the GitHub Release text are in English.
+
 ## 1.1.0 - 2026-09-14
 
 ### Added
