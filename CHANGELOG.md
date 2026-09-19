@@ -2,6 +2,15 @@
 
 Versions follow `MAJOR.MINOR.PATCH`; a `vX.Y.Z` tag starts a release. The section for the tagged version goes into the GitHub Release and the Sparkle update window, so list items are written on a single line.
 
+## 1.3.0 - 2026-09-19
+
+### Added
+- Step buttons next to Play, and the Left and Right arrow keys: one photo back or forward, with the playback paused.
+
+### Changed
+- Previews are kept in memory and the next five photos of the chronology are loaded before they are shown, so playback no longer waits for the library and going back over photos you have seen is instant.
+- Stepping between neighbouring photos in the map callout shows a photo you have already opened without loading it again.
+
 ## 1.2.0 - 2026-09-15
 
 ### Changed
