@@ -8,13 +8,31 @@ struct PlayerBar: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Button { playback.toggle() } label: {
-                Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill").frame(width: 18, height: 18)
+            HStack(spacing: 6) {
+                Button { step(-1) } label: {
+                    Image(systemName: "backward.frame.fill").frame(width: 18, height: 18)
+                }
+                .buttonStyle(.borderless)
+                .keyboardShortcut(.leftArrow, modifiers: [])
+                .help("Previous photo (Left)")
+                .disabled(playback.shown <= 0)
+
+                Button { playback.toggle() } label: {
+                    Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill").frame(width: 18, height: 18)
+                }
+                .buttonStyle(.borderless)
+                .keyboardShortcut(.space, modifiers: [])
+                .help(playback.isPlaying ? "Pause (Space)" : "Play photos in the order they were taken (Space)")
+                .disabled(playback.sequence.isEmpty)
+
+                Button { step(1) } label: {
+                    Image(systemName: "forward.frame.fill").frame(width: 18, height: 18)
+                }
+                .buttonStyle(.borderless)
+                .keyboardShortcut(.rightArrow, modifiers: [])
+                .help("Next photo (Right)")
+                .disabled(playback.shown >= playback.sequence.count)
             }
-            .buttonStyle(.borderless)
-            .keyboardShortcut(.space, modifiers: [])
-            .help(playback.isPlaying ? "Pause (Space)" : "Play photos in the order they were taken (Space)")
-            .disabled(playback.sequence.isEmpty)
 
             Slider(value: Binding(get: { playback.position }, set: { playback.seek(to: $0) }),
                    in: 0...Double(max(1, playback.sequence.count)))
@@ -54,6 +72,12 @@ struct PlayerBar: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    /// Шаг по снимкам: показ останавливается, иначе следующий кадр сменит выбранный сам
+    private func step(_ delta: Int) {
+        playback.pause()
+        playback.seek(to: Double(min(playback.sequence.count, max(0, playback.shown + delta))))
     }
 
     /// Местное время текущего снимка в секундах
