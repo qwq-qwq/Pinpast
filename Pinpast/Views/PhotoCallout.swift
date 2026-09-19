@@ -16,6 +16,9 @@ struct PhotoCalloutItem {
 final class PhotoCalloutModel {
     enum Status { case loading, ready, missing, noAccess, noIdentifier }
 
+    /// Размер запроса превью: выноска показывает его в 280 пунктов, с запасом на Retina
+    private static let previewSize = CGSize(width: 560, height: 380)
+
     let items: [PhotoCalloutItem]
     let isTruncated: Bool
     private(set) var position: Int
@@ -44,13 +47,19 @@ final class PhotoCalloutModel {
         image = nil
         openFailed = false
         guard let uuid = current.uuid, !uuid.isEmpty else { status = .noIdentifier; return }
+        // Соседний снимок, который уже смотрели, показывается сразу
+        if let cached = PhotosBridge.cachedImage(uuid: uuid, size: Self.previewSize) {
+            image = cached
+            status = .ready
+            return
+        }
         let access = PhotosBridge.access
         PhotosBridge.log.notice("Выноска: доступ \(String(describing: access), privacy: .public)")
         switch access {
         case .allowed:
             status = .loading
             let wanted = position
-            request = PhotosBridge.requestImage(uuid: uuid, size: CGSize(width: 560, height: 380)) { [weak self] image in
+            request = PhotosBridge.requestImage(uuid: uuid, size: Self.previewSize) { [weak self] image in
                 guard let self, self.position == wanted else { return }
                 if let image {
                     self.image = image

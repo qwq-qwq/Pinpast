@@ -27,12 +27,36 @@ enum PhotosBridge {
     /// Идентификатор PhotoKit и AppleScript для ZUUID из базы
     static func localIdentifier(_ uuid: String) -> String { "\(uuid)/L0/001" }
 
+    /// Готовое превью из кеша: показывается сразу, без запроса к PhotoKit
+    static func cachedImage(uuid: String, size: CGSize, contentMode: PHImageContentMode = .aspectFill) -> NSImage? {
+        PhotoCache.shared.image(uuid: uuid, size: size, contentMode: contentMode)
+    }
+
+    /// Грузит ближайшие кадры хронологии заранее: к показу снимок уже лежит в кеше
+    static func buffer(uuids: [String], size: CGSize, contentMode: PHImageContentMode) {
+        PhotoCache.shared.buffer(uuids: uuids, size: size, contentMode: contentMode)
+    }
+
+    static func stopBuffer() {
+        PhotoCache.shared.stopBuffer()
+    }
+
+    /// Данные обновили: прежние превью могли устареть
+    static func clearCache() {
+        PhotoCache.shared.clear()
+    }
+
     /// Превью снимка: сначала быстрое, затем точное; с fast только быстрое, для хронологии.
+    /// Готовое превью отдаётся из кеша сразу, без запроса, поэтому возвращается nil: отменять нечего.
     /// update(nil) без запроса, если снимка уже нет в медиатеке.
     static func requestImage(uuid: String, size: CGSize, contentMode: PHImageContentMode = .aspectFill, fast: Bool = false,
                              update: @escaping @MainActor (NSImage?) -> Void) -> PHImageRequestID? {
+        if let cached = PhotoCache.shared.image(uuid: uuid, size: size, contentMode: contentMode) {
+            update(cached)
+            return nil
+        }
         let identifier = localIdentifier(uuid)
-        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil).firstObject else {
+        guard let asset = PhotoCache.shared.asset(uuid: uuid) else {
             log.error("Превью: PhotoKit не нашёл \(identifier, privacy: .public)")
             update(nil)
             return nil
@@ -42,7 +66,7 @@ enum PhotosBridge {
         options.deliveryMode = fast ? .fastFormat : .opportunistic
         options.resizeMode = .fast
         options.isNetworkAccessAllowed = true // оригинал может лежать только в iCloud
-        return PHImageManager.default().requestImage(for: asset, targetSize: size, contentMode: contentMode, options: options) { image, info in
+        return PhotoCache.shared.manager.requestImage(for: asset, targetSize: size, contentMode: contentMode, options: options) { image, info in
             let summary = image.map { "\(Int($0.size.width))x\(Int($0.size.height))" } ?? "без изображения"
             let degraded = info?[PHImageResultIsDegradedKey] as? Bool ?? false
             if let error = info?[PHImageErrorKey] as? Error {
@@ -50,12 +74,19 @@ enum PhotosBridge {
             } else {
                 PhotosBridge.log.debug("Превью: \(summary, privacy: .public), промежуточное \(degraded)")
             }
-            DispatchQueue.main.async { MainActor.assumeIsolated { update(image) } }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    // В кеш только окончательное превью: промежуточное размыто, быстрое годится лишь на время показа
+                    if let image, !degraded { PhotoCache.shared.store(image, uuid: uuid, size: size, contentMode: contentMode) }
+                    if image == nil { PhotoCache.shared.forget(uuid: uuid) }
+                    update(image)
+                }
+            }
         }
     }
 
     static func cancel(_ request: PHImageRequestID) {
-        PHImageManager.default().cancelImageRequest(request)
+        PhotoCache.shared.manager.cancelImageRequest(request)
     }
 
     /// Показывает снимок в Фото. AppleScript идёт отдельным процессом: холодный запуск Фото не держит интерфейс.

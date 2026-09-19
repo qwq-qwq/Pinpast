@@ -29,6 +29,13 @@ final class PlaybackPhotoModel {
             return
         }
         wanted = (index, uuid, fast, size)
+        // Уже показанный снимок берём из кеша сразу: ни ожидания, ни запроса ему не нужно
+        if let uuid, let cached = PhotosBridge.cachedImage(uuid: uuid, size: size, contentMode: .aspectFit) {
+            cancel()
+            image = cached
+            status = .ready
+            return
+        }
         let wait = Self.minInterval - (ProcessInfo.processInfo.systemUptime - requestedAt)
         if wait <= 0 {
             startWanted()
@@ -146,6 +153,9 @@ struct PhotoPanelPlacement {
 
 /// Панель текущего снимка в хронологии. Переносится за снимок, растягивается за края и углы; положение и размер запоминаются.
 struct PlaybackPhotoView: View {
+    /// Скорость, выше которой кадры сменяются быстрее, чем их успевают готовить: буфер выключается
+    private static let viewingMaxRate = 5.0
+
     @Environment(LibraryStore.self) private var store
     let playback: Playback
     let placement: PhotoPanelPlacement
@@ -198,14 +208,19 @@ struct PlaybackPhotoView: View {
             .position(x: shown.midX, y: shown.midY)
             .onChange(of: playback.head, initial: true) { _, head in
                 model.show(head, uuid: uuid(head), fast: playback.isPlaying && playback.rate > 2, size: requestSize) // медленный показ сразу в хорошем качестве
+                buffer()
             }
             .onChange(of: playback.isPlaying) { _, playing in
                 if !playing { model.show(playback.head, uuid: uuid(playback.head), fast: false, size: requestSize) } // на паузе в хорошем качестве
+                buffer()
             }
             .onChange(of: requestSize) { // панель растянули: снимок в новом размере
                 model.show(playback.head, uuid: uuid(playback.head), fast: false, size: requestSize)
             }
-            .onDisappear { model.cancel() }
+            .onDisappear {
+                model.cancel()
+                PhotosBridge.stopBuffer()
+            }
     }
 
     @ViewBuilder private var preview: some View {
@@ -230,6 +245,21 @@ struct PlaybackPhotoView: View {
     private var isVideo: Bool {
         guard let head = playback.head, let ds = store.dataset, head < ds.count else { return false }
         return ds.snapshot.isVideo[head]
+    }
+
+    /// Следующие кадры последовательности грузятся заранее и ждут в кеше, поэтому показ не спотыкается.
+    /// На быстром показе кадр сменяется раньше, чем успевает загрузиться, и буфер только отменяет сам себя.
+    private func buffer() {
+        let sequence = playback.sequence
+        guard !sequence.isEmpty, let uuids = store.dataset?.snapshot.uuid,
+              !playback.isPlaying || playback.rate <= Self.viewingMaxRate else {
+            PhotosBridge.stopBuffer()
+            return
+        }
+        let next = min(max(0, playback.shown), sequence.count) // текущий кадр уже показан, буфер начинается со следующего
+        let window = sequence[next..<min(sequence.count, next + PhotoCache.bufferSize)]
+        let wanted = window.compactMap { $0 < uuids.count ? uuids[$0] : nil }.filter { !$0.isEmpty }
+        PhotosBridge.buffer(uuids: wanted, size: requestSize, contentMode: .aspectFit)
     }
 
     private func uuid(_ index: Int?) -> String? {

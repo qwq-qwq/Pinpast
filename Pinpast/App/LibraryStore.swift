@@ -197,6 +197,7 @@ final class LibraryStore {
     }
 
     private func apply(_ snapshot: LibrarySnapshot) {
+        PhotosBridge.clearCache() // медиатеку перечитали: прежние превью и найденные снимки могли устареть
         dataset = Dataset(snapshot)
         generated = snapshot.generated
         recompute()
