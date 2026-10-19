@@ -131,6 +131,9 @@ struct ContentView: View {
                 Text("All years").tag(Int?.none)
                 ForEach(store.years, id: \.self) { Text(String($0)).tag(Int?.some($0)) }
             }
+            // В сборке с SDK macOS 26 метки в тулбаре по умолчанию только иконкой,
+            // и без иконок у пунктов popup показывает один шеврон
+            .labelStyle(.titleOnly)
             .frame(width: 120)
         }
     }
