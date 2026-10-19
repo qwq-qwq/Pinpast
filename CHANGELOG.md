@@ -2,6 +2,11 @@
 
 Versions follow `MAJOR.MINOR.PATCH`; a `vX.Y.Z` tag starts a release. The section for the tagged version goes into the GitHub Release and the Sparkle update window, so list items are written on a single line.
 
+## 1.3.1 - 2026-10-19
+
+### Fixed
+- The year picker in the toolbar shows the selected period again instead of an empty button with only its arrows.
+
 ## 1.3.0 - 2026-09-19
 
 ### Added
