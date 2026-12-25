@@ -18,6 +18,9 @@ enum Labels {
         return "\(Format.range(trip.startDay, trip.endDay)), \(Format.days(trip.length)), up to \(Format.km(trip.maxDistance)) away"
     }
 
+    /// Подсказка к километрам поездки: что именно сложено
+    static let pathHelp = "Distance traveled: straight lines between photos, from the last photo before the trip to the first one after it"
+
     static func years(_ first: Int, _ last: Int) -> String {
         let a = Format.year(first), b = Format.year(last)
         return a == b ? String(a) : "\(a)-\(b)"

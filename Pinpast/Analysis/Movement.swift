@@ -106,6 +106,8 @@ struct Trip: Identifiable, Equatable {
     let points: Int
     let days: Int
     let maxDistance: Double
+    /// Путь поездки по прямым между снимками, с дорогой из дома и обратно; у поездки без снимков nil
+    let pathKm: Double?
     let band: Int
     let city: String
     let country: String
@@ -142,6 +144,7 @@ enum Movement {
     static let stayKm = 25.0            // точки ближе к центру стоянки считаются одной стоянкой
     static let minTripPoints = 3
     static let outingKm = 100.0         // выезд без ночёвки ближе этого не поездка, а прогулка
+    static let pathStepKm = 0.3         // сдвиг короче в путь поездки не идёт: это разброс геометки, а не перемещение
     static let maxKmh = 900.0           // быстрее между снимками не перемещаются: сбой геометки или чужое фото
     static let glitchKm = 300.0         // короткие переезды не проверяются: там скорость легко исказить часами камеры
     static let glitchMaxPoints = 150    // сбоем считается только короткая стоянка
@@ -284,9 +287,31 @@ enum Movement {
         let parts = top?.components(separatedBy: "|") ?? []
         return Trip(isManual: false, startDay: run.map(\.startDay).min() ?? 0, endDay: run.map(\.endDay).max() ?? 0,
                     first: run[0].first, last: run[run.count - 1].last,
-                    points: points, days: daySet.count, maxDistance: maxDistance, band: Geo.band(forKm: maxDistance),
+                    points: points, days: daySet.count, maxDistance: maxDistance,
+                    pathKm: pathKm(ds, include, first: run[0].first, last: run[run.count - 1].last), band: Geo.band(forKm: maxDistance),
                     city: parts.first ?? "", country: parts.count > 1 ? parts[1] : (shown.first ?? ""), countries: shown,
                     box: points > 0 ? box : nil, places: [])
+    }
+
+    /// Путь поездки: сумма прямых между снимками от последнего снимка перед поездкой (он дома) до первого после неё.
+    /// Опорная точка сдвигается, только когда снимок ушёл от неё на pathStepKm: разброс геометки на месте километров не набирает.
+    /// У поездки на краю данных дороги с этой стороны нет: неоткуда или ещё не вернулся.
+    private static func pathKm(_ ds: Dataset, _ include: [Bool], first: Int, last: Int) -> Double {
+        let s = ds.snapshot
+        var total = 0.0
+        var anchor = (0..<first).last { include[$0] }
+        for i in first...last where include[i] {
+            guard let from = anchor else { anchor = i; continue }
+            let km = Geo.haversine(s.latitude[from], s.longitude[from], s.latitude[i], s.longitude[i])
+            if km >= pathStepKm {
+                total += km
+                anchor = i
+            }
+        }
+        if let from = anchor, let home = (last + 1..<ds.count).first(where: { include[$0] }) {
+            total += Geo.haversine(s.latitude[from], s.longitude[from], s.latitude[home], s.longitude[home])
+        }
+        return total
     }
 
     /// Поездки без снимков в форме поездок для списка: границы года (или from/to), дни из manual.json.
@@ -295,7 +320,7 @@ enum Movement {
             let home = ds.home(forYear: visit.year)
             let maxDistance = visit.places.map { Geo.haversine(home.latitude, home.longitude, $0.lat, $0.lon) }.max() ?? 0
             return Trip(isManual: true, startDay: visit.firstDay, endDay: visit.lastDay, first: 0, last: -1, points: 0, days: visit.days,
-                        maxDistance: maxDistance, band: Geo.band(forKm: maxDistance), city: "", country: visit.code,
+                        maxDistance: maxDistance, pathKm: nil, band: Geo.band(forKm: maxDistance), city: "", country: visit.code,
                         countries: [visit.code], box: Geo.robustBox(latitudes: visit.places.map(\.lat), longitudes: visit.places.map(\.lon)),
                         places: visit.places.map(\.name))
         }

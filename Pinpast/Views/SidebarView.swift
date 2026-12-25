@@ -48,9 +48,14 @@ struct SidebarView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(alignment: .top) {
-                    stat("Countries", store.summary?.countries.count ?? 0)
-                    stat("Cities", store.summary?.cities.count ?? 0)
-                    stat("Trips", store.periodTrips.count)
+                    stat("Countries", Format.number(store.summary?.countries.count ?? 0))
+                    stat("Cities", Format.number(store.summary?.cities.count ?? 0))
+                    // у открытой поездки счётчик поездок всегда «1»: на его месте её путь
+                    if let km = store.selectedTrip?.pathKm {
+                        stat("Distance", Format.km(km)).help(Labels.pathHelp)
+                    } else {
+                        stat("Trips", Format.number(store.periodTrips.count))
+                    }
                 }
                 .padding(.top, 10)
                 Picker("List", selection: $tab) {
@@ -105,10 +110,10 @@ struct SidebarView: View {
         return counts
     }
 
-    private func stat(_ label: String, _ value: Int) -> some View {
+    private func stat(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(Format.number(value)).font(.title2.weight(.semibold))
+            Text(value).font(.title2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -127,7 +132,13 @@ struct SidebarView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     RoundedRectangle(cornerRadius: 2).fill(Theme.band(trip.band)).frame(width: 10, height: 10)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(Labels.trip(trip)).fontWeight(.medium).lineLimit(1)
+                        HStack {
+                            Text(Labels.trip(trip)).fontWeight(.medium).lineLimit(1)
+                            Spacer()
+                            if let km = trip.pathKm {
+                                Text(Format.km(km)).foregroundStyle(.secondary).monospacedDigit().fixedSize().help(Labels.pathHelp)
+                            }
+                        }
                         Text(Labels.tripMeta(trip)).font(.caption).foregroundStyle(.secondary)
                     }
                 }
