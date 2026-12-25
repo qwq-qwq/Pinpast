@@ -306,8 +306,8 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, NSPopoverDelegate {
         }
         if !menu.items.isEmpty { menu.addItem(.separator()) }
         for km in [5.0, 25.0, 100.0] {
-            add(to: menu, "Only within \(Int(km)) km",
-                .circle(latitude: coordinate.latitude, longitude: coordinate.longitude, km: km, title: "Within \(Int(km)) km of \(spot)"))
+            add(to: menu, "Only within \(Format.threshold(km: km)) \(Format.unitName)",
+                .circle(latitude: coordinate.latitude, longitude: coordinate.longitude, km: km, title: "Within \(Format.threshold(km: km)) \(Format.unitName) of \(spot)"))
         }
         if store.scope != nil {
             menu.addItem(.separator())
@@ -353,7 +353,7 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, NSPopoverDelegate {
         let place = s.places[Int(s.place[i])]
         let placeName = place.name.isEmpty ? [place.city, place.country].filter { !$0.isEmpty }.joined(separator: ", ") : place.name
         let details = [placeName.isEmpty ? "Unknown place" : placeName, s.source[i].title + (s.isVideo[i] ? ", video" : ""),
-                       s.author[i] == .otherParticipant ? "added by another library participant" : "", "\(Format.km(ds.distance[i])) from home"]
+                       s.author[i] == .otherParticipant ? "added by another library participant" : "", "\(Format.distance(km: ds.distance[i])) from home"]
         let local = s.time[i] + Int64(s.offsetMinutes[i]) * 60
         return PhotoCalloutItem(uuid: s.uuid.flatMap { i < $0.count ? $0[i] : nil },
                                 title: "\(Format.dayText(ds.day[i])), \(Format.clock(localSeconds: local))",

@@ -1,5 +1,34 @@
 import Foundation
 
+/// Единицы расстояния в подписях; расчёты всегда в километрах. Выбирается в Settings
+enum DistanceUnit: String, CaseIterable, Identifiable {
+    case automatic, kilometers, miles
+
+    static let key = "distanceUnit"
+
+    static var current: DistanceUnit {
+        UserDefaults.standard.string(forKey: key).flatMap(DistanceUnit.init) ?? .automatic
+    }
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .automatic: "Automatic"
+        case .kilometers: "Kilometers"
+        case .miles: "Miles"
+        }
+    }
+
+    /// Automatic берёт систему мер из настроек macOS: мили там, где она не метрическая (США, Великобритания)
+    var usesMiles: Bool {
+        switch self {
+        case .automatic: Locale.current.measurementSystem != .metric
+        case .kilometers: false
+        case .miles: true
+        }
+    }
+}
+
 /// Даты как номер дня от 1970-01-01 (местное время снимка) и английские подписи.
 enum Format {
     static let secondsPerDay: Int64 = 86_400
@@ -74,10 +103,25 @@ enum Format {
         numberFormatter.string(from: NSNumber(value: value)) ?? String(value)
     }
 
-    static func km(_ km: Double) -> String {
-        let value = km < 10 ? String(format: "%.1f", km) : number(Int(km.rounded()))
-        return "\(value) km"
+    private static let kmPerMile = 1.609_344
+
+    /// Расстояние в выбранных единицах: «3,912 km» или «2,431 mi»; меньше 10 с одним знаком после запятой
+    static func distance(km: Double) -> String {
+        let miles = DistanceUnit.current.usesMiles
+        let amount = miles ? km / kmPerMile : km
+        let value = amount < 10 ? String(format: "%.1f", amount) : number(Int(amount.rounded()))
+        return "\(value) \(miles ? "mi" : "km")"
     }
+
+    /// Порог из правил расчёта (30, 300, 1500 км): в километрах как есть, в милях округлён до двух значащих цифр («19», «190», «930»)
+    static func threshold(km: Double) -> String {
+        guard DistanceUnit.current.usesMiles else { return number(Int(km.rounded())) }
+        let miles = km / kmPerMile
+        let step = pow(10, max(0, (log10(miles)).rounded(.down) - 1))
+        return number(Int((miles / step).rounded() * step))
+    }
+
+    static var unitName: String { DistanceUnit.current.usesMiles ? "mi" : "km" }
 
     static func plural(_ n: Int, _ one: String, _ other: String) -> String { n == 1 ? one : other }
 

@@ -2,8 +2,15 @@ import Foundation
 
 struct DistanceBand {
     let label: String
-    let range: String
+    let minKm: Double
     let maxKm: Double
+
+    /// «under 30 km», «30-300 km», «over 1,500 km» в выбранных единицах
+    var range: String {
+        if minKm == 0 { return "under \(Format.threshold(km: maxKm)) \(Format.unitName)" }
+        if maxKm == .infinity { return "over \(Format.threshold(km: minKm)) \(Format.unitName)" }
+        return "\(Format.threshold(km: minKm))-\(Format.threshold(km: maxKm)) \(Format.unitName)"
+    }
 }
 
 struct BoundingBox: Equatable {
@@ -22,10 +29,10 @@ struct Home {
 
 enum Geo {
     static let bands = [
-        DistanceBand(label: "home", range: "under 30 km", maxKm: 30),
-        DistanceBand(label: "region", range: "30-300 km", maxKm: 300),
-        DistanceBand(label: "nearby", range: "300-1,500 km", maxKm: 1500),
-        DistanceBand(label: "far", range: "over 1,500 km", maxKm: .infinity),
+        DistanceBand(label: "home", minKm: 0, maxKm: 30),
+        DistanceBand(label: "region", minKm: 30, maxKm: 300),
+        DistanceBand(label: "nearby", minKm: 300, maxKm: 1500),
+        DistanceBand(label: "far", minKm: 1500, maxKm: .infinity),
     ]
     static let awayKm = bands[0].maxKm
 

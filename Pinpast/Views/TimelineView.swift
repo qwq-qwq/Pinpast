@@ -12,9 +12,13 @@ struct TimelineView: View {
     @State private var drag: ClosedRange<Int>?
     @State private var hoverBin: TimelineBin?
 
+    /// Единицы в легенде полос расстояния: при смене в Settings шкала перерисовывается
+    @AppStorage(DistanceUnit.key) private var distanceUnit = DistanceUnit.automatic
+
     private static let minWeekWidth = 5.0
 
     var body: some View {
+        let _ = distanceUnit
         GeometryReader { geometry in
             if let ds = store.dataset {
                 let weeks = Double(ds.lastDay - ds.firstDay) / 7 + 1

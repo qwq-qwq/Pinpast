@@ -84,7 +84,7 @@ enum DebugSnapshot {
             let numbers = value.components(separatedBy: ",").compactMap(Double.init)
             guard numbers.count == 3 else { return nil }
             return .circle(latitude: numbers[0], longitude: numbers[1], km: numbers[2],
-                           title: "Within \(Int(numbers[2])) km of \(numbers[0]), \(numbers[1])")
+                           title: "Within \(Format.threshold(km: numbers[2])) \(Format.unitName) of \(numbers[0]), \(numbers[1])")
         default: return nil
         }
     }

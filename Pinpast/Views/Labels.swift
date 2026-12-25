@@ -15,7 +15,7 @@ enum Labels {
             return [String(Format.year(trip.startDay)), trip.places.joined(separator: ", "),
                     trip.days > 0 ? Format.aboutDays(trip.days) : "", "no photos"].filter { !$0.isEmpty }.joined(separator: ", ")
         }
-        return "\(Format.range(trip.startDay, trip.endDay)), \(Format.days(trip.length)), up to \(Format.km(trip.maxDistance)) away"
+        return "\(Format.range(trip.startDay, trip.endDay)), \(Format.days(trip.length)), up to \(Format.distance(km: trip.maxDistance)) away"
     }
 
     /// Подсказка к километрам поездки: что именно сложено

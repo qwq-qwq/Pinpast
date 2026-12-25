@@ -6,9 +6,14 @@ struct SidebarView: View {
     @Binding var tab: ListTab
     let focus: MapFocus
 
+    /// Настройки вида из Settings: при их смене панель перерисовывается
+    @AppStorage(CountryGoal.key) private var countryGoal = CountryGoal.world
+    @AppStorage(DistanceUnit.key) private var distanceUnit = DistanceUnit.automatic
+
     private static let tripsShown = 40
 
     var body: some View {
+        let _ = distanceUnit // подписи расстояний берут единицы из Format: чтение связывает их с настройкой
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 if store.selectedTrip != nil {
@@ -52,7 +57,7 @@ struct SidebarView: View {
                     stat("Cities", Format.number(store.summary?.cities.count ?? 0))
                     // у открытой поездки счётчик поездок всегда «1»: на его месте её путь
                     if let km = store.selectedTrip?.pathKm {
-                        stat("Distance", Format.km(km)).help(Labels.pathHelp)
+                        stat("Distance", Format.distance(km: km)).help(Labels.pathHelp)
                     } else {
                         stat("Trips", Format.number(store.periodTrips.count))
                     }
@@ -121,7 +126,7 @@ struct SidebarView: View {
     @ViewBuilder private var trips: some View {
         let trips = store.periodTrips
         if trips.isEmpty {
-            Text(store.scope == nil ? "No trips: all photos in this period are within \(Int(Geo.awayKm)) km of home."
+            Text(store.scope == nil ? "No trips: all photos in this period are within \(Format.threshold(km: Geo.awayKm)) \(Format.unitName) of home."
                  : "No trips through this place in this period.").foregroundStyle(.secondary)
         }
         ForEach(trips.suffix(Self.tripsShown).reversed()) { trip in
@@ -136,7 +141,7 @@ struct SidebarView: View {
                             Text(Labels.trip(trip)).fontWeight(.medium).lineLimit(1)
                             Spacer()
                             if let km = trip.pathKm {
-                                Text(Format.km(km)).foregroundStyle(.secondary).monospacedDigit().fixedSize().help(Labels.pathHelp)
+                                Text(Format.distance(km: km)).foregroundStyle(.secondary).monospacedDigit().fixedSize().help(Labels.pathHelp)
                             }
                         }
                         Text(Labels.tripMeta(trip)).font(.caption).foregroundStyle(.secondary)
@@ -157,13 +162,13 @@ struct SidebarView: View {
     @ViewBuilder private var countries: some View {
         let countries = store.summary?.countries ?? []
         let known = countries.filter { !$0.code.isEmpty }
-        let inEurope = known.filter { Countries.europe.contains($0.code) }.count
-        if store.scope == nil { // при фокусе на месте счётчик Европы бессмыслен
+        let inGoal = known.filter { countryGoal.codes.contains($0.code) }.count
+        if store.scope == nil { // при фокусе на месте счётчик стран бессмыслен
             VStack(alignment: .leading, spacing: 6) {
-                Text("\(inEurope) of \(Countries.europe.count) European countries").font(.title3.weight(.semibold))
-                ProgressView(value: Double(inEurope), total: Double(Countries.europe.count)).tint(Theme.heat)
-                if known.count > inEurope {
-                    Text("and \(Format.countries(known.count - inEurope)) outside Europe").font(.caption).foregroundStyle(.secondary)
+                Text(countryGoal.progress(inGoal)).font(.title3.weight(.semibold))
+                ProgressView(value: Double(inGoal), total: Double(countryGoal.codes.count)).tint(Theme.heat)
+                if known.count > inGoal {
+                    Text(countryGoal.rest(known.count - inGoal)).font(.caption).foregroundStyle(.secondary)
                 }
             }
             .padding(.vertical, 6)
