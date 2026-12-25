@@ -2,6 +2,11 @@
 
 Versions follow `MAJOR.MINOR.PATCH`; a `vX.Y.Z` tag starts a release. The section for the tagged version goes into the GitHub Release and the Sparkle update window, so list items are written on a single line.
 
+## 1.4.0 - 2026-12-25
+
+### Added
+- Distance traveled for each trip: kilometers on the right of every row in the Trips list, and Distance in place of the Trips counter when a trip is open. It is the sum of straight lines between photos, from the last photo before the trip to the first one after it, so the way from home and back is included; trips without photos have no distance.
+
 ## 1.3.1 - 2026-10-19
 
 ### Fixed
