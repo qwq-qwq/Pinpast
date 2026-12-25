@@ -42,7 +42,7 @@
       <article class="prose">
         <p class="eyebrow"><span class="dot accent" aria-hidden="true"></span>Privacy</p>
         <h1>Your track stays yours.</h1>
-        <p class="updated">Last updated: 14 September 2026. Applies to Pinpast for macOS and to this website.</p>
+        <p class="updated">Last updated: 25 December 2026. Applies to Pinpast for macOS and to this website.</p>
 
         <p>A map of where your photos were taken shows where you live, where you go, and when you are away from home. Pinpast is built so that nobody but you can see it: not the author of the app, not a service provider, not an analytics vendor. There is no Pinpast server and no Pinpast account. This page describes exactly what the app reads, where it keeps it, and what it connects to over the network.</p>
 
@@ -70,7 +70,10 @@
           <li><strong>Photos stored in iCloud.</strong> If a photo's original is only in iCloud, Photos downloads it for the preview through your Apple Account.</li>
           <li><strong>Update checks.</strong> The app periodically fetches <code>https://pinpast.perek.rest/appcast.xml</code> to see whether a newer version exists, and downloads updates from the same site. The request carries none of your data and no system profile; the web server keeps ordinary access logs (IP address, user agent, time).</li>
         </ul>
-        <p>Pinpast contains no analytics, no crash reporting service, no advertising identifiers, and no third-party SDK that talks to a network.</p>
+        <p>Pinpast contains no analytics, no crash reporting service, and no advertising identifiers. The only third-party code is Sparkle, the open-source updater that makes the update check described above.</p>
+
+        <h2>Checking it yourself</h2>
+        <p>Pinpast is open source under the MIT license: the code is at <a href="https://github.com/qwq-qwq/Pinpast">github.com/qwq-qwq/Pinpast</a>, and the releases are built from it by the workflow in the same repository. Questions and problems go to the <a href="https://github.com/qwq-qwq/Pinpast/issues">issue tracker</a>.</p>
 
         <h2>This website</h2>
         <p>pinpast.perek.rest is a static site with no cookies, no analytics scripts, and no forms. Fonts are loaded from Google Fonts, which receives the usual font request. The web server keeps ordinary access logs. The screenshots show one of the author's past trips.</p>
@@ -103,6 +106,8 @@
     <nav class="col-nav">
       <a href="/">Home</a>
       <a href="downloads/Pinpast-latest.dmg">Download</a>
+      <a href="https://github.com/qwq-qwq/Pinpast">Source</a>
+      <a href="https://github.com/qwq-qwq/Pinpast/issues">Report a problem</a>
     </nav>
   </div>
 </footer>

@@ -278,7 +278,7 @@ figure { margin: 0; }
   border-top: 1px solid var(--border);
 }
 .band-features,
-.band-cta { background: var(--bg-band); }
+.band-start { background: var(--bg-band); }
 
 .eyebrow {
   display: inline-flex;
@@ -382,6 +382,54 @@ figure { margin: 0; }
   font-variation-settings: "wdth" 95, "wght" 600, "opsz" 24;
 }
 .feature p {
+  margin: 0;
+  color: var(--text-mid);
+  font-size: 0.95rem;
+  line-height: 1.58;
+}
+
+/* ---------- Первый запуск ---------- */
+
+.step-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.1rem;
+}
+.step {
+  background: rgba(237, 234, 223, 0.02);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.step img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  background: #121110; /* фон иллюстраций: пока картинка грузится, карточка не мигает */
+  border-bottom: 1px solid var(--border);
+}
+.step-body { padding: 1.4rem 1.7rem 1.8rem; }
+.step-n {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--accent-light);
+  margin: 0 0 0.5rem;
+}
+.step h3 {
+  font-family: var(--display);
+  font-size: 1.22rem;
+  font-weight: 600;
+  line-height: 1.2;
+  margin: 0 0 0.55rem;
+  letter-spacing: -0.012em;
+  font-variation-settings: "wdth" 95, "wght" 600, "opsz" 24;
+}
+.step p:last-child {
   margin: 0;
   color: var(--text-mid);
   font-size: 0.95rem;
@@ -525,10 +573,16 @@ figure { margin: 0; }
   .masthead-nav a:not(:last-child) { display: none; }
   .two-col { grid-template-columns: minmax(0, 1fr); }
   .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* шаги в столбик: картинка слева, текст справа */
+  .step-grid { grid-template-columns: minmax(0, 1fr); }
+  .step { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; }
+  .step img { height: 100%; border-bottom: 0; border-right: 1px solid var(--border); }
 }
 
 @media (max-width: 640px) {
   body { font-size: 15.5px; }
   .feature-grid { grid-template-columns: minmax(0, 1fr); }
+  .step { display: block; }
+  .step img { height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
   .colophon-inner { flex-direction: column; align-items: flex-start; }
 }
