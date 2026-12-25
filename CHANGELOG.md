@@ -2,6 +2,18 @@
 
 Versions follow `MAJOR.MINOR.PATCH`; a `vX.Y.Z` tag starts a release. The section for the tagged version goes into the GitHub Release and the Sparkle update window, so list items are written on a single line.
 
+## 1.5.0 - 2026-12-25
+
+### Added
+- Photos library chooser in Settings: Pinpast finds the library in the Pictures folder under any name, and a library kept elsewhere, such as on an external disk, can be picked with Choose…
+- The country counter on the Countries tab counts out of the world's 195 countries by default (the 193 UN member states plus the Vatican and Palestine); Settings switches it back to Europe's 44.
+- Distances in kilometers or miles: Automatic in Settings follows the measurement system of macOS.
+- The Help menu links to the website, the privacy note, the source code, and the issue tracker.
+
+### Changed
+- Pinpast is now open source under the MIT license: https://github.com/qwq-qwq/Pinpast
+- The "Photos library not found" message points to the library chooser in Settings.
+
 ## 1.4.0 - 2026-12-25
 
 ### Added
