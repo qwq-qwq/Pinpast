@@ -2,10 +2,14 @@
 //
 // Повторяет дизайн «Перекрёсток в аксонометрии» из Claude Design (Pinpast Icon v5.dc.html): квартал в изометрии 2:1,
 // улицы и дома почти в цвет чернильной подложки, поверх него трейс маршрута идёт по улице, поворачивает на перекрёстке
-// и кончается розовой точкой последнего снимка. Скругление 229 из 1024 на весь холст, как у Tuku.
+// и кончается розовой точкой последнего снимка.
 // Ниже 40 px город убирается: остаётся трейс из трёх точек с более толстой линией.
 //
-// Пути и координаты взяты из SVG артборда без изменений: холст 1024×1024, ось y вниз.
+// Форма по шаблону иконок macOS: тело 824×824 с непрерывным скруглением 185,4 в центре холста 1024×1024,
+// вокруг прозрачные поля и мягкая тень. Иконка на весь холст без полей до macOS 26 выглядит в Dock крупнее соседних,
+// а в каталогах программ, которые показывают PNG как есть, крупнее остальных на четверть.
+//
+// Пути и координаты рисунка взяты из SVG артборда без изменений (1024×1024, ось y вниз) и вписываются в тело.
 // Запуск из корня репозитория: swift scripts/GenerateIcons.swift
 
 import AppKit
@@ -30,7 +34,9 @@ let faceLeft = color(0x1C1C17)
 let faceTop = color(0x22221C)
 let traceColor = color(0xF2EDE0)
 let accent = color(0xF0479B)
-let cornerRadius: CGFloat = 229
+let canvasSize: CGFloat = 1024
+let bodySize: CGFloat = 824
+let cornerRadius: CGFloat = 185.4
 
 /// Улицы: восемь отрезков вдоль осей изометрии, выходят за холст и обрезаются скруглением
 let streets = "M87.7 197L512 442M633.2 512L1057.6 757M-33.6 267L390.8 512M512 582L936.3 827M936.3 197L512 442M390.8 512L-33.6 757M1057.6 267L633.2 512M512 582L87.7 827"
@@ -98,6 +104,44 @@ func path(_ d: String) -> CGPath {
     return result
 }
 
+/// Скруглённый прямоугольник с непрерывной кривизной, как у иконок macOS: кривая начинается
+/// за 1,52866 радиуса до угла, а не резко, как у дуги окружности
+func continuousRoundedRect(_ rect: CGRect, radius r: CGFloat) -> CGPath {
+    let result = CGMutablePath()
+    // Один угол в единицах радиуса: от точки на стороне, идущей в угол, до точки на следующей стороне
+    let corner: [(to: (CGFloat, CGFloat), c1: (CGFloat, CGFloat)?, c2: (CGFloat, CGFloat)?)] = [
+        ((0.66993427, 0.06549600), (1.08849323, 0), (0.86840689, 0)),
+        ((0.63149399, 0.07491100), nil, nil),
+        ((0.07491100, 0.63149399), (0.37282392, 0.16905899), (0.16906001, 0.37282401)),
+        ((0.06549600, 0.66993427), nil, nil),
+        ((0, 1.52866483), (0, 0.86840689), (0, 1.08849323)),
+    ]
+    // Углы по порядку обхода: вершина, направление входящей стороны и направление исходящей
+    let corners: [(vertex: CGPoint, along: CGVector, next: CGVector)] = [
+        (CGPoint(x: rect.maxX, y: rect.minY), CGVector(dx: -1, dy: 0), CGVector(dx: 0, dy: 1)),
+        (CGPoint(x: rect.maxX, y: rect.maxY), CGVector(dx: 0, dy: -1), CGVector(dx: -1, dy: 0)),
+        (CGPoint(x: rect.minX, y: rect.maxY), CGVector(dx: 1, dy: 0), CGVector(dx: 0, dy: -1)),
+        (CGPoint(x: rect.minX, y: rect.minY), CGVector(dx: 0, dy: 1), CGVector(dx: 1, dy: 0)),
+    ]
+    for (index, item) in corners.enumerated() {
+        func point(_ unit: (CGFloat, CGFloat)) -> CGPoint {
+            CGPoint(x: item.vertex.x + (item.along.dx * unit.0 + item.next.dx * unit.1) * r,
+                    y: item.vertex.y + (item.along.dy * unit.0 + item.next.dy * unit.1) * r)
+        }
+        let start = point((1.52866483, 0))
+        if index == 0 { result.move(to: start) } else { result.addLine(to: start) }
+        for step in corner {
+            if let c1 = step.c1, let c2 = step.c2 {
+                result.addCurve(to: point(step.to), control1: point(c1), control2: point(c2))
+            } else {
+                result.addLine(to: point(step.to))
+            }
+        }
+    }
+    result.closeSubpath()
+    return result
+}
+
 func fillCircle(_ ctx: CGContext, at center: CGPoint, radius: CGFloat, color: CGColor) {
     ctx.setFillColor(color)
     ctx.fillEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
@@ -134,18 +178,28 @@ func renderIcon(size: Int) -> CGImage {
     let ctx = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
                         space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     let s = CGFloat(size)
-    ctx.translateBy(x: 0, y: s)
-    ctx.scaleBy(x: s / 1024, y: -s / 1024) // дальше всё в координатах дизайна
+    let k = s / canvasSize
     ctx.setShouldAntialias(true)
 
-    ctx.addPath(CGPath(roundedRect: CGRect(x: 0, y: 0, width: 1024, height: 1024),
-                       cornerWidth: cornerRadius, cornerHeight: cornerRadius, transform: nil))
+    // Тень отбрасывает весь обрезанный слой, поэтому она повторяет форму иконки. Смещение тени задаётся
+    // в пикселях холста и от преобразований ниже не зависит
+    ctx.setShadow(offset: CGSize(width: 0, height: -10 * k), blur: 20 * k, color: CGColor(gray: 0, alpha: 0.3))
+    ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+    ctx.translateBy(x: 0, y: s)
+    ctx.scaleBy(x: k, y: -k) // холст 1024×1024, ось y вниз
+
+    let inset = (canvasSize - bodySize) / 2
+    ctx.addPath(continuousRoundedRect(CGRect(x: inset, y: inset, width: bodySize, height: bodySize), radius: cornerRadius))
     ctx.clip() // город и улицы обрезаются по скруглению вместе со всем остальным
+    ctx.translateBy(x: inset, y: inset)
+    ctx.scaleBy(x: bodySize / 1024, y: bodySize / 1024) // дальше всё в координатах дизайна
+
     let ink = CGGradient(colorsSpace: space, colors: [inkTop, inkBottom] as CFArray, locations: [0, 1])!
     ctx.drawLinearGradient(ink, start: CGPoint(x: 0, y: 0), end: CGPoint(x: 0, y: 1024), options: [])
 
     if size >= 40 { drawCity(ctx) }
     drawTrace(ctx, size < 40 ? small : regular)
+    ctx.endTransparencyLayer()
     return ctx.makeImage()!
 }
 
